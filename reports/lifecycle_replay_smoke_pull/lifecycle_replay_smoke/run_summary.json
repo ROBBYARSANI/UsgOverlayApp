@@ -1,0 +1,10 @@
+{
+  "status": "complete",
+  "run_label": "lifecycle_replay_smoke",
+  "model": "YoloV8_320.tflite",
+  "frame_source": "RecordedVideoFrameSource",
+  "media_projection_used": false,
+  "completed_inferences": 20,
+  "detections": 0,
+  "audit_samples": 1
+}

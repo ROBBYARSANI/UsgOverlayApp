@@ -1,0 +1,5 @@
+codebase,package_environment,home_120s,sonostar_120s,pid_survived,projection_survived,frames_continued,onstop_fired,first_failure_ms,result
+Probe code,Probe package,PASS,PASS,YES,YES,YES,NO,N/A,PASS_CONTROL
+Probe code,Production package,PENDING_120S,FAIL_OBSERVED,YES,NO,YES_BEFORE_STOP,YES,~13656,FAIL_B_QUICK
+Production-like capture code,Probe package,PASS_QUICK_GATE,PASS_QUICK_GATE,YES,YES,YES,NO,N/A,PASS_C_QUICK
+Production code,Production package,FAIL,FAIL,YES,NO,NO_AFTER_STOP,YES,~13656,FAIL_D

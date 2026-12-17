@@ -1,0 +1,11 @@
+sequence_index,event,observed_time_or_order,evidence,status
+1,createScreenCaptureIntent,before consent,MainActivity source,CONFIRMED
+2,user consent result,before service start,physical permission dialog,CONFIRMED
+3,startForegroundService,15:16:30.433 in prior trace,VeinDetectionService SERVICE_ON_START_COMMAND,CONFIRMED
+4,Service.onCreate,15:16:30.429 in prior trace,service log,CONFIRMED
+5,Service.onStartCommand,after onCreate,service log,CONFIRMED
+6,startForeground,15:16:30.475,START_FOREGROUND_CALLED,CONFIRMED
+7,getMediaProjection,after foreground call,PROJECTION_CREATED,CONFIRMED
+8,register callback,after projection creation,PROJECTION_CALLBACK_REGISTERED,CONFIRMED
+9,ImageReader,inside frame source startup,IMAGE_READER_CREATED,CONFIRMED
+10,VirtualDisplay,after ImageReader, VIRTUAL_DISPLAY_CREATED,CONFIRMED

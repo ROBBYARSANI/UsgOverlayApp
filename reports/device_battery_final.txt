@@ -1,0 +1,44 @@
+﻿Current Battery Service state:
+  AC powered: false
+  USB powered: true
+  Wireless powered: false
+  Max charging current: 500000
+  Max charging voltage: 5000000
+  Charge counter: 3016440
+  status: 2
+  health: 2
+  present: true
+  level: 64
+  scale: 100
+  voltage: 4000
+  temperature: 313
+  technology: Li-ion
+  batteryMiscEvent: 0
+  batteryCurrentEvent: 0
+  mSecPlugTypeSummary: 2
+  LED Charging: true
+  LED Low Battery: true
+  current now: 97503
+  charge counter: 3016440
+  Adaptive Fast Charging Settings: true
+  Super Fast Charging Settings: false
+USE_FAKE_BATTERY: false
+FEATURE_WIRELESS_FAST_CHARGER_CONTROL: false
+  mWasUsedWirelessFastChargerPreviously: false
+  mWirelessFastChargingSettingsEnable: true
+LLB CAL: 20210218
+LLB MAN: 
+LLB CURRENT: YEAR2026M11D11
+LLB DIFF: 298
+FEATURE_HICCUP_CONTROL: false
+FEATURE_SUPPORTED_DAILY_BOARD: false
+SEC_FEATURE_USE_WIRELESS_POWER_SHARING: false
+SEC_FEATURE_BATTERY_LIFE_EXTENDER: false
+health: vendor.samsung.hardware.health@2.0::ISehHealth@Proxy
+BatteryInfoBackUp
+  mSavedBatteryAsoc: -1
+  mSavedBatteryMaxTemp: 452
+  mSavedBatteryMaxCurrent: 1507569
+  mSavedBatteryUsage: 6449
+  FEATURE_SAVE_BATTERY_CYCLE: true
+  SEC_FEATURE_PREVENT_SWELLING: false

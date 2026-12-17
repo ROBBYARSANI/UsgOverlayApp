@@ -1,0 +1,10 @@
+component_type,name,source_library,minimal_probe_present,production_present,candidate_group
+permission,FOREGROUND_SERVICE,app,true,true,A_PERMISSIONS
+permission,FOREGROUND_SERVICE_MEDIA_PROJECTION,app,true,true,A_PERMISSIONS
+permission,POST_NOTIFICATIONS,app,true,true,A_PERMISSIONS
+permission,SYSTEM_ALERT_WINDOW,app,false,true,G_OVERLAY_PERMISSION
+activity,MainActivity,app,true,true,H_ACTIVITIES
+service,ProbeService,diagnostic,true,false,F_SERVICES
+service,VeinDetectionService,app,false,true,F_SERVICES
+provider,none observed,none,true,true,C_PROVIDERS
+receiver,none observed,none,true,true,E_RECEIVERS

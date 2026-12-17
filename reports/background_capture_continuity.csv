@@ -1,0 +1,8 @@
+scenario,timestamp,activity_state,service_state,pid,projection_active,virtual_display_active,inference_count,last_inference_timestamp,overlay_attached,notification_visible,status,notes
+A_HOME_T0,2026-12-10 15:16:26.761,PAUSED,RUNNING,21691,true,true,147,2026-12-10 15:16:26.761,true,true,BASELINE_VALID,Foreground service and projection active before HOME
+A_HOME_T1,2026-12-10 15:16:27.664,PAUSED,PROJECTION_STOPPED,21691,false,false,148,2026-12-10 15:16:27.664,unknown,unknown,FAIL,MEDIA_PROJECTION_ON_STOP callback; PID survived
+A_HOME_T2,2026-12-10 15:16:36.761,STOPPED,STARTED_NOT_CAPTURING,21691,false,false,148,2026-12-10 15:16:27.664,unknown,unknown,FAIL,HOME +10 s; projection dump null and inference count no longer increases
+B_APP_SWITCHER,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,NOT_RUN,Blocked by HOME failure gate
+C_BACK_FINISH,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,NOT_RUN,Blocked by HOME failure gate
+D_RECENTS_SWIPE,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,NOT_RUN,Blocked by HOME failure gate
+E_FORCE_STOP,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,EXPECTED_TERMINATION,Control not needed after HOME failure

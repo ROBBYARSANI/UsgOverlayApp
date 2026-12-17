@@ -59,7 +59,7 @@ public class VeinKalmanTracker {
         public float width = 0f;
         public float height = 0f;
         public float confidence = 0f;
-        public float depthMm = 0f;
+        public float depthMm = Float.NaN;
         public Bitmap maskBitmap = null;
 
         public long captureTimestampNs = 0L;
@@ -191,7 +191,7 @@ public class VeinKalmanTracker {
     private long mLastYoloTimestampNs = 0L;
     private long mLastPredictTimestampNs = 0L;
     private float mCurrentConfidence = 0f;
-    private float mCurrentDepthMm = 0f;
+    private float mCurrentDepthMm = Float.NaN;
     private Bitmap mAuthoritativeMask = null;
 
     // Display State (Critically-Damped Spring)

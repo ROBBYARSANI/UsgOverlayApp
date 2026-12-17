@@ -1,0 +1,2 @@
+source,successful_captures,failed_captures,p50_latency_ms,p95_latency_ms,mean_interval_ms,effective_fps,status,notes
+AccessibilityService,N/A,N/A,N/A,N/A,N/A,N/A,NOT_RUN,Not required after independent MediaProjection probe passed

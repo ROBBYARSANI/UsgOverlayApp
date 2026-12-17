@@ -29,6 +29,12 @@ android {
         }
     }
 
+    flavorDimensions += "identity"
+    productFlavors {
+        legacy { dimension "identity" }
+        clean { dimension "identity"; applicationIdSuffix ".v2" }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8

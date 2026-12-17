@@ -645,5 +645,545 @@ public class BenchmarkSuite {
 
         Log.i("TFLiteReproducibility", sb.toString());
     }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // HEAD-TO-HEAD BENCHMARK: BASELINE vs CANDIDATE YOLOv8n-seg 320
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public static class HeadToHeadResult {
+        public ExperimentDef config;
+        public YoloDetector.CoordScale coordScaleMode = YoloDetector.CoordScale.AUTO_ON_LOAD;
+        public String resolvedCoordScale = "UNKNOWN";
+        public double loadMs;
+        public double probeMs;
+        public double totalInitMs;
+        public String runtimeDelegate;
+        public long modelSizeBytes;
+        public int measuredFrames;
+        public boolean skippedUnsupportedGpu = false;
+
+        public float batteryTempStartC = -1f;
+        public float batteryTempEndC   = -1f;
+        public long  pssMemMb          = -1;
+
+        public PerformanceProfiler.StageStats sPreprocess;
+        public PerformanceProfiler.StageStats sInference;
+        public PerformanceProfiler.StageStats sPostprocess;
+        public PerformanceProfiler.StageStats sMaskDecode;
+        public PerformanceProfiler.StageStats sPipeline;
+        public double wallClockSec;
+        public double actualFps;
+
+        // Raw YOLO (pre-EMA) per-frame records for exact paired comparison
+        public boolean[] rawDetected   = new boolean[MEASURE_FRAMES];
+        public float[]   rawConf       = new float[MEASURE_FRAMES];
+        public float[][] rawBboxes     = new float[MEASURE_FRAMES][4];
+        public long[][]  rawProtoMasks = new long[MEASURE_FRAMES][];
+        public boolean[] rawDepthValid = new boolean[MEASURE_FRAMES];
+        public float[]   rawAntMm      = new float[MEASURE_FRAMES];
+        public float[]   rawCenterMm   = new float[MEASURE_FRAMES];
+        public float[]   rawPostMm     = new float[MEASURE_FRAMES];
+        public float[]   rawDiamMm     = new float[MEASURE_FRAMES];
+
+        public int rawDetectedCount;
+        public double meanRawConf;
+        public int depthValidCount;
+        public double meanCenterDepthMm;
+
+        // Paired agreement vs baseline reference
+        public int pairedBothDetected;
+        public double meanRawBboxIoU;
+        public double meanProtoMaskIoU;
+        public int pairedBothDepthValid;
+        public double meanAbsDepthDiffMm = Double.NaN;
+        public double maxAbsDepthDiffMm  = Double.NaN;
+
+        // Optional real-USG negative control frames (never synthetic black/noise)
+        public String negativeFrameSource = "NOT_PROVIDED_USE_VIDEO_REPLAY";
+        public int negativeFramesTested = 0;
+        public int negativeFalsePositives = -1;
+    }
+
+    /**
+     * Memuat citra USG asli dari assets/benchmark_frames secara proporsional (aspect-ratio preserved)
+     * ke dalam area ROI kanvas 1280x800 (profil kalibrasi SM_T295_D20) tanpa distorsi aspek.
+     */
+    private static List<Bitmap> loadAspectPreservedTestFrames(Context context, List<String> outNames) {
+        List<Bitmap> bitmaps = new ArrayList<>();
+        AssetManager am = context.getAssets();
+        String[] sampleNames = {
+                "benchmark_frames/frame_01.png",
+                "benchmark_frames/frame_02.png",
+                "benchmark_frames/frame_03.png",
+                "benchmark_frames/frame_04.png",
+                "benchmark_frames/frame_05.png"
+        };
+
+        for (String name : sampleNames) {
+            try (InputStream is = am.open(name)) {
+                Bitmap decoded = BitmapFactory.decodeStream(is);
+                if (decoded != null) {
+                    Bitmap screenBmp = Bitmap.createBitmap(SCREEN_W, SCREEN_H, Bitmap.Config.ARGB_8888);
+                    Canvas canvas = new Canvas(screenBmp);
+                    canvas.drawColor(Color.BLACK);
+
+                    float scale = Math.min((float) ROI_WIDTH / decoded.getWidth(),
+                            (float) ROI_HEIGHT / decoded.getHeight());
+                    int dstW = Math.max(1, Math.round(decoded.getWidth() * scale));
+                    int dstH = Math.max(1, Math.round(decoded.getHeight() * scale));
+                    int dstL = ROI_LEFT + (ROI_WIDTH - dstW) / 2;
+                    int dstT = ROI_TOP + (ROI_HEIGHT - dstH) / 2;
+
+                    android.graphics.Rect src = new android.graphics.Rect(0, 0, decoded.getWidth(), decoded.getHeight());
+                    android.graphics.Rect dst = new android.graphics.Rect(dstL, dstT, dstL + dstW, dstT + dstH);
+                    canvas.drawBitmap(decoded, src, dst, null);
+                    bitmaps.add(screenBmp);
+                    if (outNames != null) outNames.add(name);
+                    decoded.recycle();
+                }
+            } catch (Exception e) {
+                Log.w("CandidateBenchmark", "Gagal memuat asset " + name + ": " + e.getMessage());
+            }
+        }
+        return bitmaps;
+    }
+
+    /**
+     * Memuat frame USG negatif ASLI (opsional) jika disediakan pengguna di
+     * externalFilesDir/negative_usg_frames/*.png|*.jpg.
+     * Sesuai protokol ilmiah, TIDAK PERNAH membuat frame hitam/noise sintetis.
+     */
+    private static List<Bitmap> loadOptionalRealNegativeUsgFrames(Context context, String[] outSourceDesc) {
+        List<Bitmap> negBitmaps = new ArrayList<>();
+        File base = context.getExternalFilesDir(null);
+        if (base == null) base = context.getFilesDir();
+        File negDir = new File(base, "negative_usg_frames");
+        if (!negDir.isDirectory()) {
+            outSourceDesc[0] = "NOT_PROVIDED_IN_STATIC_BENCHMARK (use 2-pass ReplayActivity on real no-vein USG video segments)";
+            return negBitmaps;
+        }
+        File[] files = negDir.listFiles((d, name) -> {
+            String lower = name.toLowerCase(Locale.US);
+            return lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg");
+        });
+        if (files == null || files.length == 0) {
+            outSourceDesc[0] = "EMPTY_DIR:" + negDir.getAbsolutePath() + " (use 2-pass ReplayActivity on real no-vein USG video segments)";
+            return negBitmaps;
+        }
+        Arrays.sort(files, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+        for (File f : files) {
+            Bitmap decoded = BitmapFactory.decodeFile(f.getAbsolutePath());
+            if (decoded == null) continue;
+            if (decoded.getWidth() == SCREEN_W && decoded.getHeight() == SCREEN_H) {
+                negBitmaps.add(decoded);
+            } else {
+                Bitmap screenBmp = Bitmap.createBitmap(SCREEN_W, SCREEN_H, Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(screenBmp);
+                canvas.drawColor(Color.BLACK);
+                float scale = Math.min((float) ROI_WIDTH / decoded.getWidth(),
+                        (float) ROI_HEIGHT / decoded.getHeight());
+                int dstW = Math.max(1, Math.round(decoded.getWidth() * scale));
+                int dstH = Math.max(1, Math.round(decoded.getHeight() * scale));
+                int dstL = ROI_LEFT + (ROI_WIDTH - dstW) / 2;
+                int dstT = ROI_TOP + (ROI_HEIGHT - dstH) / 2;
+                canvas.drawBitmap(decoded,
+                        new android.graphics.Rect(0, 0, decoded.getWidth(), decoded.getHeight()),
+                        new android.graphics.Rect(dstL, dstT, dstL + dstW, dstT + dstH), null);
+                negBitmaps.add(screenBmp);
+                decoded.recycle();
+            }
+        }
+        outSourceDesc[0] = "REAL_USG_DIR:" + negDir.getAbsolutePath() + " (n=" + negBitmaps.size() + ")";
+        return negBitmaps;
+    }
+
+    /**
+     * Benchmark head-to-head antara Baseline (YoloV8_320.tflite) dan Kandidat
+     * (YoloV8nSeg_320_candidate_20261217_052213.tflite) pada input yang identik.
+     */
+    public static List<HeadToHeadResult> runCandidateHeadToHead(Context context) {
+        final String H2H_TAG = "CandidateBenchmark";
+        Log.i(H2H_TAG, "==========================================================================");
+        Log.i(H2H_TAG, "   HEAD-TO-HEAD BENCHMARK: BASELINE vs CANDIDATE YOLOv8n-seg 320 (FP32)   ");
+        Log.i(H2H_TAG, "==========================================================================");
+        Log.i(H2H_TAG, "Perangkat : " + Build.MANUFACTURER + " " + Build.MODEL + " (Android " + Build.VERSION.RELEASE + ")");
+        Log.i(H2H_TAG, "Baseline  : " + YoloDetector.DEFAULT_MODEL_PATH);
+        Log.i(H2H_TAG, "Candidate : " + YoloDetector.CANDIDATE_MODEL_PATH);
+        Log.i(H2H_TAG, "Protokol  : " + WARMUP_FRAMES + " warm-up + " + MEASURE_FRAMES + " steady-state frames (1280x800 SM_T295_D20)");
+
+        List<String> frameNames = new ArrayList<>();
+        List<Bitmap> testBitmaps = loadAspectPreservedTestFrames(context, frameNames);
+        if (testBitmaps.isEmpty()) {
+            Log.e(H2H_TAG, "Benchmark dibatalkan: tidak ada frame USG asli di assets/benchmark_frames.");
+            return new ArrayList<>();
+        }
+
+        String[] negSourceDesc = new String[1];
+        List<Bitmap> realNegFrames = loadOptionalRealNegativeUsgFrames(context, negSourceDesc);
+        Log.i(H2H_TAG, "Negative frame source: " + negSourceDesc[0]);
+
+        boolean gpuSupported = false;
+        try {
+            org.tensorflow.lite.gpu.CompatibilityList compat = new org.tensorflow.lite.gpu.CompatibilityList();
+            gpuSupported = compat.isDelegateSupportedOnThisDevice();
+        } catch (Throwable t) {
+            Log.w(H2H_TAG, "GPU CompatibilityList check error: " + t.getMessage());
+        }
+        Log.i(H2H_TAG, "TFLite GPU Delegate supported on this device: " + gpuSupported);
+
+        List<ExperimentDef> plan = new ArrayList<>();
+        // 1. Konfigurasi default produksi: CPU 4T, useXnnpack=false
+        plan.add(new ExperimentDef("BL_CPU4_REF", "Baseline CPU 4T (XNNPACK=false)",
+                YoloDetector.DEFAULT_MODEL_PATH, 4, false, false, false));
+        plan.add(new ExperimentDef("CD_CPU4_REF", "Candidate CPU 4T (XNNPACK=false)",
+                YoloDetector.CANDIDATE_MODEL_PATH, 4, false, false, false));
+        // 2. Pembanding XNNPACK: CPU 4T, useXnnpack=true
+        plan.add(new ExperimentDef("BL_CPU4_XNN", "Baseline CPU 4T (XNNPACK=true)",
+                YoloDetector.DEFAULT_MODEL_PATH, 4, true, false, false));
+        plan.add(new ExperimentDef("CD_CPU4_XNN", "Candidate CPU 4T (XNNPACK=true)",
+                YoloDetector.CANDIDATE_MODEL_PATH, 4, true, false, false));
+        // 3. Opsional GPU Delegate (hanya dijalankan penuh bila kompatibel agar tidak menyamarkan fallback CPU)
+        plan.add(new ExperimentDef("BL_GPU", "Baseline GPU Delegate (FP16)",
+                YoloDetector.DEFAULT_MODEL_PATH, 4, false, false, true));
+        plan.add(new ExperimentDef("CD_GPU", "Candidate GPU Delegate (FP16)",
+                YoloDetector.CANDIDATE_MODEL_PATH, 4, false, false, true));
+
+        List<HeadToHeadResult> results = new ArrayList<>();
+        HeadToHeadResult refBaseline = null;
+
+        for (int idx = 0; idx < plan.size(); idx++) {
+            ExperimentDef exp = plan.get(idx);
+            if (exp.enableGpu && !gpuSupported) {
+                Log.i(H2H_TAG, ">>> Melewati [" + exp.id + "] karena CompatibilityList menyatakan GPU Delegate tidak didukung perangkat ini.");
+                HeadToHeadResult skipped = new HeadToHeadResult();
+                skipped.config = exp;
+                skipped.skippedUnsupportedGpu = true;
+                skipped.runtimeDelegate = "GPU_UNSUPPORTED_ON_DEVICE";
+                skipped.negativeFrameSource = negSourceDesc[0];
+                results.add(skipped);
+                continue;
+            }
+
+            Log.i(H2H_TAG, "\n>>> Menjalankan Head-to-Head [" + exp.id + "]: " + exp.name);
+            HeadToHeadResult r = runSingleHeadToHead(context, exp, testBitmaps, realNegFrames, negSourceDesc[0]);
+            if (r != null) {
+                if ("BL_CPU4_REF".equals(exp.id)) {
+                    refBaseline = r;
+                    computePairedHeadToHeadAgreement(refBaseline, r);
+                } else if (refBaseline != null) {
+                    computePairedHeadToHeadAgreement(refBaseline, r);
+                }
+                results.add(r);
+            }
+
+            if (idx < plan.size() - 1) {
+                try { Thread.sleep(4000); } catch (InterruptedException ignored) {}
+            }
+        }
+
+        exportHeadToHeadResults(context, results, frameNames);
+
+        for (Bitmap b : testBitmaps) {
+            if (b != null && !b.isRecycled()) b.recycle();
+        }
+        for (Bitmap b : realNegFrames) {
+            if (b != null && !b.isRecycled()) b.recycle();
+        }
+        return results;
+    }
+
+    private static HeadToHeadResult runSingleHeadToHead(Context context,
+                                                        ExperimentDef exp,
+                                                        List<Bitmap> testBitmaps,
+                                                        List<Bitmap> realNegFrames,
+                                                        String negSourceDesc) {
+        final String H2H_TAG = "CandidateBenchmark";
+        YoloDetector.RuntimeConfig cfg = new YoloDetector.RuntimeConfig(
+                exp.modelPath, exp.numThreads, exp.useXnnpack, exp.enableNnapi, exp.enableGpu,
+                YoloDetector.CoordScale.AUTO_ON_LOAD);
+
+        long t0 = SystemClock.elapsedRealtimeNanos();
+        YoloDetector detector;
+        try {
+            detector = new YoloDetector(context, cfg);
+        } catch (Throwable t) {
+            Log.e(H2H_TAG, "Gagal inisialisasi " + exp.id + ": " + t.getMessage(), t);
+            return null;
+        }
+        double totalInitMs = (SystemClock.elapsedRealtimeNanos() - t0) / 1_000_000.0;
+
+        HeadToHeadResult res = new HeadToHeadResult();
+        res.config = exp;
+        res.coordScaleMode = detector.getCoordScaleMode();
+        res.resolvedCoordScale = detector.isCoordsNormalized() ? "NORMALIZED_0_1" : "PIXEL_320";
+        res.loadMs = detector.getModelLoadMs();
+        res.probeMs = detector.getCoordProbeMs();
+        res.totalInitMs = totalInitMs;
+        res.runtimeDelegate = detector.getDelegateName();
+        res.measuredFrames = MEASURE_FRAMES;
+        res.batteryTempStartC = getBatteryTemperature(context);
+        res.negativeFrameSource = negSourceDesc;
+
+        try (android.content.res.AssetFileDescriptor fd = context.getAssets().openFd(exp.modelPath)) {
+            res.modelSizeBytes = fd.getLength();
+        } catch (Exception ignored) {
+            res.modelSizeBytes = 0;
+        }
+
+        Log.i(H2H_TAG, String.format(Locale.US,
+                "[%s] Loaded %s (%.2f MB) | Delegate=%s | Scale=%s | load_ms=%.2f probe_ms=%.2f total_init_ms=%.2f",
+                exp.id, exp.modelPath, res.modelSizeBytes / (1024.0 * 1024.0),
+                res.runtimeDelegate, res.resolvedCoordScale, res.loadMs, res.probeMs, res.totalInitMs));
+
+        YoloDetector.StageTimings timings = new YoloDetector.StageTimings();
+
+        // Warm-up 30 frames
+        for (int i = 0; i < WARMUP_FRAMES; i++) {
+            Bitmap bmp = testBitmaps.get(i % testBitmaps.size());
+            List<YoloDetector.Detection> dets = detector.detect(bmp, ROI_LEFT, ROI_TOP, ROI_WIDTH, ROI_HEIGHT, timings);
+            recycleDetections(dets);
+        }
+
+        long[] preNs  = new long[MEASURE_FRAMES];
+        long[] infNs  = new long[MEASURE_FRAMES];
+        long[] postNs = new long[MEASURE_FRAMES];
+        long[] maskNs = new long[MEASURE_FRAMES];
+        long[] pipeNs = new long[MEASURE_FRAMES];
+
+        int detCount = 0;
+        double sumConf = 0.0;
+        int depthCount = 0;
+        double sumDepthMm = 0.0;
+
+        long tWall0 = SystemClock.elapsedRealtimeNanos();
+        for (int i = 0; i < MEASURE_FRAMES; i++) {
+            Bitmap bmp = testBitmaps.get(i % testBitmaps.size());
+            long tP0 = SystemClock.elapsedRealtimeNanos();
+            List<YoloDetector.Detection> rawDets = detector.detect(bmp, ROI_LEFT, ROI_TOP, ROI_WIDTH, ROI_HEIGHT, timings);
+            long tP1 = SystemClock.elapsedRealtimeNanos();
+
+            preNs[i]  = timings.preprocessNs;
+            infNs[i]  = timings.inferenceNs;
+            postNs[i] = timings.postprocessNs;
+            maskNs[i] = timings.maskDecodeNs;
+            pipeNs[i] = tP1 - tP0;
+
+            YoloDetector.Detection best = (rawDets != null && !rawDets.isEmpty()) ? rawDets.get(0) : null;
+            if (best != null) {
+                detCount++;
+                sumConf += best.rawConfidence;
+                res.rawDetected[i] = true;
+                res.rawConf[i] = best.rawConfidence;
+                res.rawBboxes[i][0] = best.rawLeft;
+                res.rawBboxes[i][1] = best.rawTop;
+                res.rawBboxes[i][2] = best.rawRight;
+                res.rawBboxes[i][3] = best.rawBottom;
+                res.rawProtoMasks[i] = best.protoMaskBits;
+                res.rawDepthValid[i] = best.depthValid;
+                res.rawAntMm[i] = best.anteriorDepthMm;
+                res.rawCenterMm[i] = best.centerDepthMm;
+                res.rawPostMm[i] = best.posteriorDepthMm;
+                res.rawDiamMm[i] = best.veinDiameterDepthAxisMm;
+                if (best.depthValid && Float.isFinite(best.centerDepthMm)) {
+                    depthCount++;
+                    sumDepthMm += best.centerDepthMm;
+                }
+            }
+            recycleDetections(rawDets);
+        }
+        res.wallClockSec = (SystemClock.elapsedRealtimeNanos() - tWall0) / 1_000_000_000.0;
+        res.actualFps = res.wallClockSec > 0 ? (MEASURE_FRAMES / res.wallClockSec) : 0.0;
+
+        res.sPreprocess  = computeStats("Preprocess", preNs);
+        res.sInference   = computeStats("Inference", infNs);
+        res.sPostprocess = computeStats("Postprocess", postNs);
+        res.sMaskDecode  = computeStats("MaskDecode", maskNs);
+        res.sPipeline    = computeStats("Pipeline", pipeNs);
+
+        res.rawDetectedCount = detCount;
+        res.meanRawConf = detCount > 0 ? (sumConf / detCount) : 0.0;
+        res.depthValidCount = depthCount;
+        res.meanCenterDepthMm = depthCount > 0 ? (sumDepthMm / depthCount) : Double.NaN;
+
+        // Evaluasi kontrol negatif USG asli HANYA bila direktori real-USG negative disediakan
+        if (!realNegFrames.isEmpty()) {
+            int fp = 0;
+            for (Bitmap negBmp : realNegFrames) {
+                List<YoloDetector.Detection> negDets = detector.detect(negBmp, ROI_LEFT, ROI_TOP, ROI_WIDTH, ROI_HEIGHT, null);
+                if (negDets != null && !negDets.isEmpty()) fp++;
+                recycleDetections(negDets);
+            }
+            res.negativeFramesTested = realNegFrames.size();
+            res.negativeFalsePositives = fp;
+        }
+
+        detector.close();
+        res.batteryTempEndC = getBatteryTemperature(context);
+        res.pssMemMb = getPssMemMb();
+
+        Log.i(H2H_TAG, String.format(Locale.US,
+                ">>> [%s] Done: load=%.2fms probe=%.2fms | Med(prep=%.2f, inf=%.2f, post=%.2f, mask=%.2f, pipe=%.2f)ms | p95=%.2fms | FPS=%.2f | Det=%d/%d (conf=%.3f) | Temp=%.1f->%.1fC | PSS=%dMB",
+                exp.id, res.loadMs, res.probeMs,
+                res.sPreprocess.medianMs, res.sInference.medianMs, res.sPostprocess.medianMs,
+                res.sMaskDecode.medianMs, res.sPipeline.medianMs, res.sPipeline.p95Ms,
+                res.actualFps, res.rawDetectedCount, res.measuredFrames, res.meanRawConf,
+                res.batteryTempStartC, res.batteryTempEndC, res.pssMemMb));
+        return res;
+    }
+
+    private static void recycleDetections(List<YoloDetector.Detection> dets) {
+        if (dets == null) return;
+        for (YoloDetector.Detection d : dets) {
+            if (d != null && d.maskBitmap != null && !d.maskBitmap.isRecycled()) {
+                d.maskBitmap.recycle();
+            }
+        }
+    }
+
+    private static void computePairedHeadToHeadAgreement(HeadToHeadResult ref, HeadToHeadResult cur) {
+        int bothDet = 0;
+        double sumBoxIoU = 0.0;
+        double sumMaskIoU = 0.0;
+        int bothDepth = 0;
+        double sumAbsDepth = 0.0;
+        double maxAbsDepth = 0.0;
+
+        for (int i = 0; i < MEASURE_FRAMES; i++) {
+            if (ref.rawDetected[i] && cur.rawDetected[i]) {
+                bothDet++;
+                sumBoxIoU += boxIoU4(ref.rawBboxes[i], cur.rawBboxes[i]);
+                sumMaskIoU += YoloDetector.computeProtoMaskIoU(ref.rawProtoMasks[i], cur.rawProtoMasks[i]);
+
+                if (ref.rawDepthValid[i] && cur.rawDepthValid[i]
+                        && Float.isFinite(ref.rawCenterMm[i]) && Float.isFinite(cur.rawCenterMm[i])) {
+                    double diff = Math.abs(ref.rawCenterMm[i] - cur.rawCenterMm[i]);
+                    bothDepth++;
+                    sumAbsDepth += diff;
+                    if (diff > maxAbsDepth) maxAbsDepth = diff;
+                }
+            }
+        }
+        cur.pairedBothDetected = bothDet;
+        cur.meanRawBboxIoU = bothDet > 0 ? (sumBoxIoU / bothDet) : 0.0;
+        cur.meanProtoMaskIoU = bothDet > 0 ? (sumMaskIoU / bothDet) : 0.0;
+        cur.pairedBothDepthValid = bothDepth;
+        cur.meanAbsDepthDiffMm = bothDepth > 0 ? (sumAbsDepth / bothDepth) : Double.NaN;
+        cur.maxAbsDepthDiffMm = bothDepth > 0 ? maxAbsDepth : Double.NaN;
+    }
+
+    private static double boxIoU4(float[] a, float[] b) {
+        float xA = Math.max(a[0], b[0]);
+        float yA = Math.max(a[1], b[1]);
+        float xB = Math.min(a[2], b[2]);
+        float yB = Math.min(a[3], b[3]);
+        float inter = Math.max(0f, xB - xA) * Math.max(0f, yB - yA);
+        float areaA = Math.max(0f, a[2] - a[0]) * Math.max(0f, a[3] - a[1]);
+        float areaB = Math.max(0f, b[2] - b[0]) * Math.max(0f, b[3] - b[1]);
+        float uni = areaA + areaB - inter;
+        return uni > 0f ? (inter / uni) : 0.0;
+    }
+
+    private static void exportHeadToHeadResults(Context context,
+                                                List<HeadToHeadResult> results,
+                                                List<String> frameNames) {
+        final String H2H_TAG = "CandidateBenchmark";
+        File dir = context.getExternalFilesDir(null);
+        if (dir == null) dir = context.getFilesDir();
+
+        File csvFile = new File(dir, "candidate_head_to_head_benchmark.csv");
+        try (PrintWriter pw = new PrintWriter(new FileWriter(csvFile))) {
+            pw.println("config_id,config_name,model_path,model_size_mb,delegate,coord_scale,skipped_gpu,"
+                    + "load_ms,probe_ms,total_init_ms,"
+                    + "prep_p50_ms,inf_p50_ms,inf_mean_ms,inf_p95_ms,post_p50_ms,mask_p50_ms,pipe_p50_ms,pipe_p95_ms,actual_fps,"
+                    + "raw_det_count,measured_frames,mean_raw_conf,paired_both_det,mean_bbox_iou_vs_bl,mean_mask_iou_vs_bl,"
+                    + "depth_valid_count,mean_center_depth_mm,mean_abs_depth_diff_mm,max_abs_depth_diff_mm,"
+                    + "neg_source,neg_frames_tested,neg_fp_count,temp_start_c,temp_end_c,pss_mb");
+
+            for (HeadToHeadResult r : results) {
+                if (r.skippedUnsupportedGpu) {
+                    pw.printf(Locale.US,
+                            "%s,\"%s\",%s,0.00,\"%s\",SKIPPED,true,0.00,0.00,0.00,"
+                                    + "0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,"
+                                    + "0,0,0.000,0,0.000,0.000,0,NaN,NaN,NaN,\"%s\",0,-1,-1.0,-1.0,-1%n",
+                            r.config.id, r.config.name, r.config.modelPath,
+                            r.runtimeDelegate, r.negativeFrameSource);
+                    continue;
+                }
+                pw.printf(Locale.US,
+                        "%s,\"%s\",%s,%.2f,\"%s\",%s,false,"
+                                + "%.2f,%.2f,%.2f,"
+                                + "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f,"
+                                + "%d,%d,%.4f,%d,%.4f,%.4f,"
+                                + "%d,%.3f,%.3f,%.3f,"
+                                + "\"%s\",%d,%d,%.1f,%.1f,%d%n",
+                        r.config.id, r.config.name, r.config.modelPath,
+                        r.modelSizeBytes / (1024.0 * 1024.0), r.runtimeDelegate, r.resolvedCoordScale,
+                        r.loadMs, r.probeMs, r.totalInitMs,
+                        r.sPreprocess.medianMs, r.sInference.medianMs, r.sInference.meanMs, r.sInference.p95Ms,
+                        r.sPostprocess.medianMs, r.sMaskDecode.medianMs, r.sPipeline.medianMs, r.sPipeline.p95Ms,
+                        r.actualFps,
+                        r.rawDetectedCount, r.measuredFrames, r.meanRawConf,
+                        r.pairedBothDetected, r.meanRawBboxIoU, r.meanProtoMaskIoU,
+                        r.depthValidCount, r.meanCenterDepthMm, r.meanAbsDepthDiffMm, r.maxAbsDepthDiffMm,
+                        r.negativeFrameSource, r.negativeFramesTested, r.negativeFalsePositives,
+                        r.batteryTempStartC, r.batteryTempEndC, r.pssMemMb);
+            }
+            Log.i(H2H_TAG, "HEAD_TO_HEAD_CSV=" + csvFile.getAbsolutePath());
+        } catch (Exception e) {
+            Log.e(H2H_TAG, "Gagal menulis candidate_head_to_head_benchmark.csv: " + e.getMessage());
+        }
+
+        // Ekspor perbandingan sampel unik benchmark_frames pada konfigurasi default (BL_CPU4_REF vs CD_CPU4_REF)
+        HeadToHeadResult blDef = null, cdDef = null;
+        for (HeadToHeadResult r : results) {
+            if ("BL_CPU4_REF".equals(r.config.id) && !r.skippedUnsupportedGpu) blDef = r;
+            if ("CD_CPU4_REF".equals(r.config.id) && !r.skippedUnsupportedGpu) cdDef = r;
+        }
+        if (blDef != null && cdDef != null && !frameNames.isEmpty()) {
+            File sampleCsv = new File(dir, "candidate_head_to_head_unique_frames.csv");
+            int nUnique = Math.min(frameNames.size(), MEASURE_FRAMES);
+            try (PrintWriter pw = new PrintWriter(new FileWriter(sampleCsv))) {
+                pw.println("frame_asset,base_det,cand_det,base_conf,cand_conf,bbox_iou,mask_iou,"
+                        + "base_center_mm,cand_center_mm,abs_depth_diff_mm,base_diam_mm,cand_diam_mm");
+                for (int i = 0; i < nUnique; i++) {
+                    double bIou = (blDef.rawDetected[i] && cdDef.rawDetected[i])
+                            ? boxIoU4(blDef.rawBboxes[i], cdDef.rawBboxes[i]) : 0.0;
+                    double mIou = (blDef.rawDetected[i] && cdDef.rawDetected[i])
+                            ? YoloDetector.computeProtoMaskIoU(blDef.rawProtoMasks[i], cdDef.rawProtoMasks[i]) : 0.0;
+                    double dDiff = (blDef.rawDepthValid[i] && cdDef.rawDepthValid[i])
+                            ? Math.abs(blDef.rawCenterMm[i] - cdDef.rawCenterMm[i]) : Double.NaN;
+                    pw.printf(Locale.US, "%s,%b,%b,%.4f,%.4f,%.4f,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f%n",
+                            frameNames.get(i), blDef.rawDetected[i], cdDef.rawDetected[i],
+                            blDef.rawConf[i], cdDef.rawConf[i], bIou, mIou,
+                            blDef.rawCenterMm[i], cdDef.rawCenterMm[i], dDiff,
+                            blDef.rawDiamMm[i], cdDef.rawDiamMm[i]);
+                }
+                Log.i(H2H_TAG, "HEAD_TO_HEAD_SAMPLES_CSV=" + sampleCsv.getAbsolutePath());
+            } catch (Exception e) {
+                Log.e(H2H_TAG, "Gagal menulis candidate_head_to_head_unique_frames.csv: " + e.getMessage());
+            }
+        }
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("\n====================================================================================================================================\n");
+        sb.append("                          HEAD-TO-HEAD SUMMARY: BASELINE vs CANDIDATE YOLOv8n-seg 320                                               \n");
+        sb.append("====================================================================================================================================\n");
+        sb.append(String.format(Locale.US, "%-12s | %-7s | %-7s | %-8s | %-8s | %-6s | %-7s | %-6s | %-7s | %-7s | %-8s%n",
+                "Config", "LoadMs", "ProbeMs", "InfP50", "PipeP50", "FPS", "Det/200", "Conf", "BoxIoU", "MaskIoU", "|dDepth|"));
+        sb.append("------------------------------------------------------------------------------------------------------------------------------------\n");
+        for (HeadToHeadResult r : results) {
+            if (r.skippedUnsupportedGpu) {
+                sb.append(String.format(Locale.US, "%-12s | SKIPPED (GPU Delegate unsupported on device)%n", r.config.id));
+                continue;
+            }
+            sb.append(String.format(Locale.US,
+                    "%-12s | %7.2f | %7.2f | %8.2f | %8.2f | %6.2f | %3d/%-3d | %6.3f | %7.3f | %7.3f | %6.3fmm%n",
+                    r.config.id, r.loadMs, r.probeMs, r.sInference.medianMs, r.sPipeline.medianMs,
+                    r.actualFps, r.rawDetectedCount, r.measuredFrames, r.meanRawConf,
+                    r.meanRawBboxIoU, r.meanProtoMaskIoU, r.meanAbsDepthDiffMm));
+        }
+        sb.append("====================================================================================================================================\n");
+        Log.i(H2H_TAG, sb.toString());
+    }
 }
 

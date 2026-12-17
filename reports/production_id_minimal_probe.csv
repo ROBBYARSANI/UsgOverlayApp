@@ -1,0 +1,3 @@
+variant,application_id,signing_sha256,pid,baseline_projection,home_10s,home_30s,home_60s,home_120s,sonostar_120s,onstop,first_failure_ms,result
+minimal_probe_exact_id,com.example.usgandroidapp,498cfbfe5c1570dbdc734a0f47b21563f4f8e469ff88c9691aa27c5c469bec95,5111,ACTIVE,NULL,NULL,NULL,NULL,NOT_RUN,YES,~13600,FAIL
+minimal_probe_alternate_id,com.example.projectionprobe,498cfbfe5c1570dbdc734a0f47b21563f4f8e469ff88c9691aa27c5c469bec95,19350,ACTIVE,ACTIVE,ACTIVE,ACTIVE,ACTIVE,ACTIVE,NO,N/A,PASS_CONTROL

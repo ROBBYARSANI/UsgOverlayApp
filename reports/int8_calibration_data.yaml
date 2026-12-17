@@ -1,0 +1,8 @@
+# Calibration-only dataset for the controlled INT8 export.
+# These images are from the training-data folder in UsgDetection; no replay,
+# validation, or test frames are referenced here.
+path: D:/D4 TEKNIK KOMPUTER/TA/UsgDetection
+train: dataset
+val: dataset
+names:
+  0: vein

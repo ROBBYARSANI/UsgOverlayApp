@@ -1,0 +1,3 @@
+run_id,event_type,timestamp_ms,state_sequence,event_class,duration_ms,confidence_history,manual_review,status,notes
+temporal_long_physical2,COAST_LOST,N/A,COAST->LOST,AMBIGUOUS,N/A,N/A,REQUIRED,NOT_CLASSIFIED,57 transitions; valid-target video review unavailable
+temporal_long_physical2,LOST_LOCKED,N/A,LOST->LOCKED,AMBIGUOUS,N/A,N/A,REQUIRED,NOT_CLASSIFIED,56 transitions; reacquisition validity video review unavailable

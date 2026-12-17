@@ -1,0 +1,2 @@
+sequence,frame_count,valid_mask_samples,raw_anterior_std_mm,raw_center_std_mm,raw_posterior_std_mm,median3_anterior_std_mm,median3_center_std_mm,median3_posterior_std_mm,responsive_ema_anterior_std_mm,responsive_ema_center_std_mm,responsive_ema_posterior_std_mm,status
+available_replay,30,0,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,MASK_GEOMETRY_NOT_STORED

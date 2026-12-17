@@ -1,0 +1,8 @@
+{
+  "model_ab_rows": 199,
+  "temporal_inference_rows": 1700,
+  "direct_replay_inference_rows": 1525,
+  "temporal_review_events": 113,
+  "review_unreviewed": 113,
+  "physical_depth_rows": 0
+}

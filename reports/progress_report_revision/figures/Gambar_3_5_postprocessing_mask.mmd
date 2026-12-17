@@ -1,0 +1,12 @@
+flowchart TD
+  A["2.100 proposal"] --> B["Conf >= 0,35"]
+  B --> C["Box >= 12 px"]
+  C --> D["NMS IoU >= 0,45"]
+  D --> E["Kandidat terpilih"]
+  E --> F["Map bbox ROI -> prototype 80 x 80"]
+  F --> G["dot(coeff, prototype) + sigmoid"]
+  G --> H["threshold > 0,45"]
+  H --> I["Bitmap mask cropW x cropH"]
+  I --> J["Kontur 4-tetangga / overlay bbox"]
+  classDef actual fill:#DFF4E5,stroke:#147A43,color:#111;
+  class A,B,C,D,E,F,G,H,I,J actual;

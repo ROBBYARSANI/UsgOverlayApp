@@ -8,6 +8,7 @@ import android.os.SystemClock;
 import android.util.Log;
 
 import org.tensorflow.lite.Interpreter;
+import org.tensorflow.lite.Tensor;
 import org.tensorflow.lite.gpu.CompatibilityList;
 import org.tensorflow.lite.gpu.GpuDelegate;
 
@@ -19,8 +20,10 @@ import java.nio.FloatBuffer;
 import java.nio.MappedByteBuffer;
 import java.nio.channels.FileChannel;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -51,7 +54,8 @@ public class YoloDetector {
     // ─────────────────────────────────────────────────────────────
     // KONSTANTA MODEL
     // ─────────────────────────────────────────────────────────────
-    public static final String DEFAULT_MODEL_PATH = "YoloV8_320.tflite";
+    public static final String DEFAULT_MODEL_PATH   = "YoloV8_320.tflite";
+    public static final String CANDIDATE_MODEL_PATH = "YoloV8nSeg_320_candidate_20261217_052213.tflite";
     private static final int    INPUT_SIZE        = 320;
     private static final int    NUM_CHANNELS      = 3;
     private static final int    NUM_PROPOSALS     = 2100;  // [1,37,2100]
@@ -59,6 +63,40 @@ public class YoloDetector {
     private static final int    NUM_MASK_COEFF    = 32;
     private static final int    PROTO_H           = 80;
     private static final int    PROTO_W           = 80;
+    private static final int    PROTO_BITSET_LONGS = (PROTO_H * PROTO_W + 63) / 64; // 100 longs = 800 B
+    private static final float  NORMALIZED_COORD_MAX_PROBE = 2.0f;
+
+    /**
+     * Kebijakan skala koordinat bbox (cx, cy, w, h) yang ditetapkan sekali saat model dimuat,
+     * menggantikan heuristik per-proposal yang berisiko salah pada proposal di tepi ROI.
+     */
+    public enum CoordScale {
+        /** Ditentukan 1x saat load via dry-run probe: maxCoord <= 2.0f -> normalized (0-1), selain itu -> pixel (0-320). */
+        AUTO_ON_LOAD,
+        /** Eksplisit koordinat ternormalisasi 0.0-1.0 (tanpa dry-run probe; probe_ms = 0). */
+        NORMALIZED_0_1,
+        /** Eksplisit koordinat piksel 0-320 (tanpa dry-run probe; probe_ms = 0). */
+        PIXEL_INPUT_SIZE
+    }
+
+    /**
+     * Resolusi nama preset model ("baseline" / "candidate") atau nama file asset langsung.
+     */
+    public static String resolveModelAsset(String modelOrPreset) {
+        if (modelOrPreset == null) return DEFAULT_MODEL_PATH;
+        String trimmed = modelOrPreset.trim();
+        if (trimmed.isEmpty()
+                || "baseline".equalsIgnoreCase(trimmed)
+                || "default".equalsIgnoreCase(trimmed)
+                || "production".equalsIgnoreCase(trimmed)) {
+            return DEFAULT_MODEL_PATH;
+        }
+        if ("candidate".equalsIgnoreCase(trimmed)
+                || "cand".equalsIgnoreCase(trimmed)) {
+            return CANDIDATE_MODEL_PATH;
+        }
+        return trimmed;
+    }
 
     // ─────────────────────────────────────────────────────────────
     // RUNTIME CONFIGURATION
@@ -75,6 +113,7 @@ public class YoloDetector {
         public boolean useXnnpack = false;
         public boolean enableGpu = false;
         public boolean enableNnapi = false;
+        public CoordScale coordScale = CoordScale.AUTO_ON_LOAD;
 
         public RuntimeConfig() {}
 
@@ -90,9 +129,26 @@ public class YoloDetector {
             this.useXnnpack = useXnnpack;
             this.enableNnapi = enableNnapi;
         }
+
+        public RuntimeConfig(String modelPath, int numThreads, boolean useXnnpack,
+                             boolean enableNnapi, boolean enableGpu, CoordScale coordScale) {
+            this.modelPath = modelPath;
+            this.numThreads = numThreads;
+            this.useXnnpack = useXnnpack;
+            this.enableNnapi = enableNnapi;
+            this.enableGpu = enableGpu;
+            this.coordScale = (coordScale != null) ? coordScale : CoordScale.AUTO_ON_LOAD;
+        }
     }
 
-    private final String mModelPath;
+    private final String     mModelPath;
+    private final CoordScale mCoordScaleMode;
+    private final boolean    mCoordsNormalized;
+    private final int        mDetOutputIndex;
+    private final int        mProtoOutputIndex;
+    private final double     mModelLoadMs;
+    private final double     mCoordProbeMs;
+    private final float      mProbeMaxCoord;
 
     // ─────────────────────────────────────────────────────────────
     // THRESHOLD
@@ -132,7 +188,8 @@ public class YoloDetector {
     private GpuDelegate mGpuDelegate = null;
     private String mDelegateName = "Unknown";
 
-    private static final float DEPTH_SCALE_MM = 20.0f;
+    /** Diagnostic switch for physical depth coordinate tracing. */
+    public static volatile boolean sDepthDebug = false;
 
     // ─────────────────────────────────────────────────────────────
     // PROFILING & TIMING DATA CLASS
@@ -159,6 +216,44 @@ public class YoloDetector {
         return INPUT_SIZE;
     }
 
+    /** Waktu murni pemuatan mmap + inisialisasi Interpreter + validasi tensor (tanpa dry-run probe). */
+    public double getModelLoadMs() {
+        return mModelLoadMs;
+    }
+
+    /** Waktu dry-run probe skala koordinat (0.0 ms apabila CoordScale eksplisit digunakan). */
+    public double getCoordProbeMs() {
+        return mCoordProbeMs;
+    }
+
+    public boolean isCoordsNormalized() {
+        return mCoordsNormalized;
+    }
+
+    public CoordScale getCoordScaleMode() {
+        return mCoordScaleMode;
+    }
+
+    public int getDetOutputIndex() {
+        return mDetOutputIndex;
+    }
+
+    public int getProtoOutputIndex() {
+        return mProtoOutputIndex;
+    }
+
+    /** Hitung IoU biner presisi pada ruang prototype 80x80 (800 byte bitset, bebas alokasi Bitmap). */
+    public static double computeProtoMaskIoU(long[] bitsA, long[] bitsB) {
+        if (bitsA == null || bitsB == null || bitsA.length != bitsB.length) return 0.0;
+        int inter = 0;
+        int union = 0;
+        for (int i = 0; i < bitsA.length; i++) {
+            inter += Long.bitCount(bitsA[i] & bitsB[i]);
+            union += Long.bitCount(bitsA[i] | bitsB[i]);
+        }
+        return union > 0 ? ((double) inter / (double) union) : 0.0;
+    }
+
     // ─────────────────────────────────────────────────────────────
     // DATA CLASS
     // ─────────────────────────────────────────────────────────────
@@ -170,9 +265,27 @@ public class YoloDetector {
         public float left, top, right, bottom;
         public float cx, cy;
         public float confidence;
-        public float depthMm;
+        /** Physical depth from the calibrated skin line; NaN means invalid. */
+        public float depthMm = Float.NaN;
+        public float depthReferenceY = Float.NaN;
+        public float depthSkinY = Float.NaN;
+        public float depthMmPerPixel = Float.NaN;
+        public boolean depthValid = false;
+        public float anteriorY = Float.NaN;
+        public float centerY = Float.NaN;
+        public float posteriorY = Float.NaN;
+        public float veinAnteriorY = Float.NaN;
+        public float veinCenterY = Float.NaN;
+        public float veinPosteriorY = Float.NaN;
+        public float anteriorDepthMm = Float.NaN;
+        public float centerDepthMm = Float.NaN;
+        public float posteriorDepthMm = Float.NaN;
+        public float veinDiameterDepthAxisMm = Float.NaN;
+        public boolean vesselGeometryValid = false;
         /** Mask instance yang sudah di-decode. null jika tidak ada mask. */
         public Bitmap maskBitmap;
+        /** Bitset biner 80x80 pada ruang prototype (100 long = 800 B) untuk komparasi Mask IoU 2-pass hemat RAM. */
+        public long[] protoMaskBits;
         /** Informasi ROI untuk mapping mask ke layar di OverlayView. */
         public int roiLeft, roiTop, roiWidth, roiHeight;
 
@@ -206,7 +319,8 @@ public class YoloDetector {
 
     public YoloDetector(Context context, RuntimeConfig config) throws IOException {
         RuntimeConfig cfg = (config != null) ? config : new RuntimeConfig();
-        this.mModelPath   = (cfg.modelPath != null) ? cfg.modelPath : DEFAULT_MODEL_PATH;
+        this.mModelPath      = resolveModelAsset(cfg.modelPath);
+        this.mCoordScaleMode = (cfg.coordScale != null) ? cfg.coordScale : CoordScale.AUTO_ON_LOAD;
 
         // Input buffer: 1×3×320×320×4 bytes = 1,228,800 bytes
         int inputBytes = NUM_CHANNELS * INPUT_SIZE * INPUT_SIZE * Float.BYTES;
@@ -226,18 +340,93 @@ public class YoloDetector {
         mChanB        = new float[totalPx];
         mMaskPixels   = new int[PROTO_H * PROTO_W];
 
+        // Tahap 1: Cold-start model load & Interpreter initialization (dipisahkan dari probe_ms)
+        long tLoad0 = SystemClock.elapsedRealtimeNanos();
         MappedByteBuffer model   = loadModel(context);
         Interpreter.Options opts = buildOptions(cfg);
         mInterpreter = new Interpreter(model, opts);
 
-        Log.d(TAG, "YoloDetector ready [" + mModelPath + "] " + mDelegateName);
+        int[] outIndices = resolveOutputIndices(mInterpreter);
+        mDetOutputIndex   = outIndices[0];
+        mProtoOutputIndex = outIndices[1];
+        long tLoad1 = SystemClock.elapsedRealtimeNanos();
+        mModelLoadMs = (tLoad1 - tLoad0) / 1_000_000.0;
+
+        // Tahap 2: Penentuan skala koordinat deterministik sekali saat load (tanpa mencemari load_ms)
+        if (mCoordScaleMode == CoordScale.NORMALIZED_0_1) {
+            mCoordsNormalized = true;
+            mCoordProbeMs     = 0.0;
+            mProbeMaxCoord    = Float.NaN;
+        } else if (mCoordScaleMode == CoordScale.PIXEL_INPUT_SIZE) {
+            mCoordsNormalized = false;
+            mCoordProbeMs     = 0.0;
+            mProbeMaxCoord    = Float.NaN;
+        } else {
+            long tProbe0 = SystemClock.elapsedRealtimeNanos();
+            mInputBuffer.rewind();
+            Map<Integer, Object> probeOutputs = new HashMap<>();
+            probeOutputs.put(mDetOutputIndex, mOutputDet);
+            probeOutputs.put(mProtoOutputIndex, mOutputProto);
+            mInterpreter.runForMultipleInputsOutputs(new Object[]{mInputBuffer}, probeOutputs);
+
+            float maxCoord = Float.NEGATIVE_INFINITY;
+            for (int i = 0; i < NUM_PROPOSALS; i++) {
+                float cx = mOutputDet[0][0][i];
+                float cy = mOutputDet[0][1][i];
+                if (Float.isFinite(cx) && cx > maxCoord) maxCoord = cx;
+                if (Float.isFinite(cy) && cy > maxCoord) maxCoord = cy;
+            }
+            // Bersihkan kembali buffer output agar tidak ada residu probe pada frame pertama
+            for (int a = 0; a < NUM_ATTRS; a++) {
+                Arrays.fill(mOutputDet[0][a], 0f);
+            }
+            for (int c = 0; c < NUM_MASK_COEFF; c++) {
+                for (int y = 0; y < PROTO_H; y++) {
+                    Arrays.fill(mOutputProto[0][c][y], 0f);
+                }
+            }
+            // Kondisi tegas tanpa celah: <= 2.0f adalah normalized (0..1), selain itu pixel (0..320)
+            mProbeMaxCoord    = maxCoord;
+            mCoordsNormalized = (maxCoord <= NORMALIZED_COORD_MAX_PROBE);
+            mCoordProbeMs     = (SystemClock.elapsedRealtimeNanos() - tProbe0) / 1_000_000.0;
+        }
+
+        Log.i(TAG, String.format(Locale.US,
+                "YoloDetector ready [%s] %s | outIdx=(det:%d,proto:%d) | coordScale=%s (mode=%s, maxProbe=%.4f) | load_ms=%.2f probe_ms=%.2f",
+                mModelPath, mDelegateName, mDetOutputIndex, mProtoOutputIndex,
+                mCoordsNormalized ? "NORMALIZED_0_1" : "PIXEL_320",
+                mCoordScaleMode, mProbeMaxCoord, mModelLoadMs, mCoordProbeMs));
+    }
+
+    private static int[] resolveOutputIndices(Interpreter interpreter) {
+        int outCount = interpreter.getOutputTensorCount();
+        int detIdx = -1;
+        int protoIdx = -1;
+        StringBuilder shapesDesc = new StringBuilder();
+        for (int idx = 0; idx < outCount; idx++) {
+            Tensor t = interpreter.getOutputTensor(idx);
+            int[] shape = t.shape();
+            if (idx > 0) shapesDesc.append(", ");
+            shapesDesc.append(idx).append(":").append(Arrays.toString(shape));
+            if (shape.length == 3 && shape[0] == 1 && shape[1] == NUM_ATTRS && shape[2] == NUM_PROPOSALS) {
+                detIdx = idx;
+            } else if (shape.length == 4 && shape[0] == 1 && shape[1] == NUM_MASK_COEFF
+                    && shape[2] == PROTO_H && shape[3] == PROTO_W) {
+                protoIdx = idx;
+            }
+        }
+        if (detIdx < 0 || protoIdx < 0) {
+            throw new IllegalStateException("Kontrak tensor output tidak sesuai YOLOv8n-seg 320. Ditemukan: " + shapesDesc);
+        }
+        return new int[]{detIdx, protoIdx};
     }
 
     private MappedByteBuffer loadModel(Context ctx) throws IOException {
-        android.content.res.AssetFileDescriptor fd = ctx.getAssets().openFd(mModelPath);
-        FileInputStream fis = new FileInputStream(fd.getFileDescriptor());
-        return fis.getChannel().map(FileChannel.MapMode.READ_ONLY,
-                fd.getStartOffset(), fd.getDeclaredLength());
+        try (android.content.res.AssetFileDescriptor fd = ctx.getAssets().openFd(mModelPath);
+             FileInputStream fis = new FileInputStream(fd.getFileDescriptor())) {
+            return fis.getChannel().map(FileChannel.MapMode.READ_ONLY,
+                    fd.getStartOffset(), fd.getDeclaredLength());
+        }
     }
 
     private Interpreter.Options buildOptions(RuntimeConfig cfg) {
@@ -316,10 +505,10 @@ public class YoloDetector {
         long t1 = SystemClock.elapsedRealtimeNanos();
         if (timings != null) timings.preprocessNs = t1 - t0;
 
-        // 4. Inferensi — dual output
+        // 4. Inferensi — dual output (index dipetakan deterministik dari shape saat load)
         Map<Integer, Object> outputs = new HashMap<>();
-        outputs.put(0, mOutputDet);
-        outputs.put(1, mOutputProto);
+        outputs.put(mDetOutputIndex, mOutputDet);
+        outputs.put(mProtoOutputIndex, mOutputProto);
         mInterpreter.runForMultipleInputsOutputs(new Object[]{mInputBuffer}, outputs);
 
         long t2 = SystemClock.elapsedRealtimeNanos();
@@ -334,7 +523,9 @@ public class YoloDetector {
 
         // 6. Decode mask + bangun objek Detection dengan timestamp lengkap
         long tMask0 = SystemClock.elapsedRealtimeNanos();
-        List<Detection> result = buildDetections(nms, mOutputProto[0], lb, roiLeft, roiTop, roiWidth, roiHeight, captureTimestampNs);
+        List<Detection> result = buildDetections(nms, mOutputProto[0], lb, roiLeft, roiTop,
+                roiWidth, roiHeight, screenBitmap.getWidth(), screenBitmap.getHeight(),
+                captureTimestampNs);
         long tMask1 = SystemClock.elapsedRealtimeNanos();
         if (timings != null) timings.maskDecodeNs = tMask1 - tMask0;
 
@@ -443,16 +634,20 @@ public class YoloDetector {
             float conf = det[4][i];
             if (conf < CONF_THRESHOLD) continue;
 
-            // Model output dalam piksel 0-320 (NCHW export Ultralytics)
+            // Koordinat output model (0-1 ternormalisasi atau 0-320 piksel, ditentukan 1x saat load)
             float cxM = det[0][i];
             float cyM = det[1][i];
             float wM  = det[2][i];
             float hM  = det[3][i];
 
-            // Jika normalized (0-1), denormalisasi dulu
-            if (cxM <= 1.0f && cyM <= 1.0f) {
+            if (mCoordsNormalized) {
                 cxM *= INPUT_SIZE; cyM *= INPUT_SIZE;
                 wM  *= INPUT_SIZE; hM  *= INPUT_SIZE;
+            }
+            if (!Float.isFinite(cxM) || !Float.isFinite(cyM)
+                    || !Float.isFinite(wM) || !Float.isFinite(hM)
+                    || wM <= 0f || hM <= 0f) {
+                continue;
             }
 
             // Letterbox inverse → ROI space
@@ -463,10 +658,16 @@ public class YoloDetector {
 
             if (wRoi < MIN_BOX_PX || hRoi < MIN_BOX_PX) continue;
 
-            float lRoi = Math.max(0, cxRoi - wRoi / 2f);
-            float tRoi = Math.max(0, cyRoi - hRoi / 2f);
-            float rRoi = Math.min(roiWidth,  cxRoi + wRoi / 2f);
-            float bRoi = Math.min(roiHeight, cyRoi + hRoi / 2f);
+            // Clamp aman keempat sisi ke [0, roiWidth] x [0, roiHeight] termasuk bila cxM < 0 atau > 320
+            float maxRoiX = (float) roiWidth;
+            float maxRoiY = (float) roiHeight;
+            float lRoi = Math.max(0f, Math.min(maxRoiX, cxRoi - wRoi / 2f));
+            float tRoi = Math.max(0f, Math.min(maxRoiY, cyRoi - hRoi / 2f));
+            float rRoi = Math.max(0f, Math.min(maxRoiX, cxRoi + wRoi / 2f));
+            float bRoi = Math.max(0f, Math.min(maxRoiY, cyRoi + hRoi / 2f));
+
+            // Pastikan dimensi box yang tersisa di dalam ROI sesudah clamping tetap valid
+            if ((rRoi - lRoi) < MIN_BOX_PX || (bRoi - tRoi) < MIN_BOX_PX) continue;
 
             float lScr = lRoi + roiLeft;
             float tScr = tRoi + roiTop;
@@ -533,6 +734,7 @@ public class YoloDetector {
                                             LetterboxResult lb,
                                             int roiLeft, int roiTop,
                                             int roiWidth, int roiHeight,
+                                            int sourceWidth, int sourceHeight,
                                             long captureTimestampNs) {
         List<Detection> result = new ArrayList<>();
         long nowNs = SystemClock.elapsedRealtimeNanos();
@@ -569,13 +771,46 @@ public class YoloDetector {
             det.displacementPx          = 0f;
             det.currentAlpha            = 1.0f;
 
-            float cyRel = det.cy - roiTop;
-            det.depthMm = Math.max(0f, Math.min((cyRel / roiHeight) * DEPTH_SCALE_MM, DEPTH_SCALE_MM));
+            det.depthMm = Float.NaN;
+            det.depthValid = false;
 
             // Decode instance mask: coeffs[32] × proto[32][80][80] → sigmoid → threshold
             float[] coeffs = new float[NUM_MASK_COEFF];
             for (int k = 0; k < NUM_MASK_COEFF; k++) coeffs[k] = entry[11 + k];
-            det.maskBitmap = decodeMask(coeffs, proto, lb, entry[7], entry[8], entry[9], entry[10]);
+            long[] protoBits = new long[PROTO_BITSET_LONGS];
+            det.maskBitmap = decodeMask(coeffs, proto, lb, entry[7], entry[8], entry[9], entry[10], protoBits);
+            det.protoMaskBits = protoBits;
+
+            // Physical depth: mask geometry and calibrated source-frame geometry.
+            DepthCalibration.Geometry geometry =
+                    DepthCalibration.fromSourceFrame(sourceWidth, sourceHeight);
+            DepthCalibration.MaskGeometry maskGeometry =
+                    DepthCalibration.mainMaskGeometry(det.maskBitmap, det.top, det.bottom);
+            det.anteriorY = maskGeometry.anteriorY;
+            det.centerY = maskGeometry.centerY;
+            det.posteriorY = maskGeometry.posteriorY;
+            det.veinAnteriorY = maskGeometry.veinAnteriorY;
+            det.veinCenterY = maskGeometry.veinCenterY;
+            det.veinPosteriorY = maskGeometry.veinPosteriorY;
+            det.depthReferenceY = maskGeometry.centerY;
+            det.depthSkinY = geometry.skinY;
+            det.depthMmPerPixel = geometry.mmPerPixel;
+            det.anteriorDepthMm = DepthCalibration.depthMm(det.anteriorY, geometry);
+            det.centerDepthMm = DepthCalibration.depthMm(det.centerY, geometry);
+            det.posteriorDepthMm = DepthCalibration.depthMm(det.posteriorY, geometry);
+            det.veinDiameterDepthAxisMm = (Float.isFinite(det.anteriorDepthMm)
+                    && Float.isFinite(det.posteriorDepthMm))
+                    ? det.posteriorDepthMm - det.anteriorDepthMm : Float.NaN;
+            det.vesselGeometryValid = maskGeometry.valid
+                    && Float.isFinite(det.anteriorDepthMm)
+                    && Float.isFinite(det.centerDepthMm)
+                    && Float.isFinite(det.posteriorDepthMm);
+            det.depthMm = det.centerDepthMm;
+            det.depthValid = det.vesselGeometryValid;
+            if (sDepthDebug) {
+                DepthCalibration.logDebug(geometry, maskGeometry,
+                        det.anteriorDepthMm, det.centerDepthMm, det.posteriorDepthMm);
+            }
 
             result.add(det);
         }
@@ -605,16 +840,24 @@ public class YoloDetector {
      */
     private Bitmap decodeMask(float[] coeffs, float[][][] proto,
                                LetterboxResult lb,
-                               float lRoi, float tRoi, float rRoi, float bRoi) {
-        // Konversi bbox ROI → proto space (80×80)
-        float protoScale = (float) PROTO_H / INPUT_SIZE;
-        int clipL = Math.max(0, Math.min(PROTO_W - 1, (int)((lRoi * lb.scale + lb.padLeft) * protoScale)));
-        int clipT = Math.max(0, Math.min(PROTO_H - 1, (int)((tRoi * lb.scale + lb.padTop)  * protoScale)));
-        int clipR = Math.max(0, Math.min(PROTO_W - 1, (int)((rRoi * lb.scale + lb.padLeft) * protoScale)));
-        int clipB = Math.max(0, Math.min(PROTO_H - 1, (int)((bRoi * lb.scale + lb.padTop)  * protoScale)));
+                               float lRoi, float tRoi, float rRoi, float bRoi,
+                               long[] outProtoBits) {
+        // Clamp koordinat ROI & model space sebelum pemetaan ke proto space (80×80)
+        float safeLRoi = Math.max(0f, lRoi);
+        float safeTRoi = Math.max(0f, tRoi);
+        float safeRRoi = Math.max(safeLRoi, rRoi);
+        float safeBRoi = Math.max(safeTRoi, bRoi);
 
-        if (clipR < clipL) clipR = clipL;
-        if (clipB < clipT) clipB = clipT;
+        float lModel = Math.max(0f, Math.min((float) INPUT_SIZE, safeLRoi * lb.scale + lb.padLeft));
+        float tModel = Math.max(0f, Math.min((float) INPUT_SIZE, safeTRoi * lb.scale + lb.padTop));
+        float rModel = Math.max(lModel, Math.min((float) INPUT_SIZE, safeRRoi * lb.scale + lb.padLeft));
+        float bModel = Math.max(tModel, Math.min((float) INPUT_SIZE, safeBRoi * lb.scale + lb.padTop));
+
+        float protoScale = (float) PROTO_H / INPUT_SIZE;
+        int clipL = Math.max(0, Math.min(PROTO_W - 1, (int) Math.floor(lModel * protoScale)));
+        int clipT = Math.max(0, Math.min(PROTO_H - 1, (int) Math.floor(tModel * protoScale)));
+        int clipR = Math.max(clipL, Math.min(PROTO_W - 1, (int) Math.floor(rModel * protoScale)));
+        int clipB = Math.max(clipT, Math.min(PROTO_H - 1, (int) Math.floor(bModel * protoScale)));
 
         int cropW = clipR - clipL + 1;
         int cropH = clipB - clipT + 1;
@@ -631,7 +874,12 @@ public class YoloDetector {
                 }
                 // Sigmoid
                 float sig = 1f / (1f + (float) Math.exp(-val));
-                isVein[yIdx][xIdx] = (sig > MASK_THRESHOLD);
+                boolean fg = (sig > MASK_THRESHOLD);
+                isVein[yIdx][xIdx] = fg;
+                if (fg && outProtoBits != null) {
+                    int bitIndex = py * PROTO_W + px;
+                    outProtoBits[bitIndex >>> 6] |= (1L << (bitIndex & 63));
+                }
             }
         }
 

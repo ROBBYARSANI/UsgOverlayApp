@@ -101,6 +101,11 @@ public class MainActivity extends AppCompatActivity {
             VeinDetectionService.setModeByName(modeStr);
             Toast.makeText(this, "Temporal Mode: " + VeinDetectionService.sTemporalMode, Toast.LENGTH_SHORT).show();
         }
+        if (intent != null && intent.hasExtra("depth_debug")) {
+            boolean debug = intent.getBooleanExtra("depth_debug", true);
+            YoloDetector.sDepthDebug = debug;
+            Toast.makeText(this, "Depth Debug: " + (debug ? "ON" : "OFF"), Toast.LENGTH_SHORT).show();
+        }
         if (intent != null && intent.hasExtra("export_kalman_metrics")) {
             PerformanceProfiler.getInstance().exportKalmanCsv(getApplicationContext());
             Toast.makeText(this, "Kalman Tracking CSV exported!", Toast.LENGTH_SHORT).show();
@@ -121,6 +126,11 @@ public class MainActivity extends AppCompatActivity {
                 if ("reproducibility".equalsIgnoreCase(target) || "rep".equalsIgnoreCase(target)) {
                     Log.i(TAG, "Memicu BenchmarkSuite.runReproducibilitySuite dari intent...");
                     BenchmarkSuite.runReproducibilitySuite(getApplicationContext());
+                } else if ("candidate".equalsIgnoreCase(target)
+                        || "head_to_head".equalsIgnoreCase(target)
+                        || "h2h".equalsIgnoreCase(target)) {
+                    Log.i(TAG, "Memicu BenchmarkSuite.runCandidateHeadToHead dari intent...");
+                    BenchmarkSuite.runCandidateHeadToHead(getApplicationContext());
                 } else {
                     Log.i(TAG, "Memicu BenchmarkSuite.runAll dari intent...");
                     BenchmarkSuite.runAll(getApplicationContext());
@@ -136,6 +146,8 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        traceActivity("ACTIVITY_ON_START");
+        Log.i(TAG, "ACTIVITY_ON_START serviceState=" + VeinDetectionService.getServiceState());
         if (!mReceiverRegistered) {
             IntentFilter filter = new IntentFilter();
             filter.addAction(ACTION_SERVICE_STOPPED);
@@ -151,6 +163,9 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onStop() {
+        traceActivity("ACTIVITY_ON_STOP");
+        Log.i(TAG, "ACTIVITY_ON_STOP serviceState=" + VeinDetectionService.getServiceState()
+                + " capture_left_untouched=true");
         super.onStop();
         if (mReceiverRegistered) {
             try { unregisterReceiver(mServiceReceiver); } catch (Exception ignored) {}
@@ -161,6 +176,8 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        traceActivity("ACTIVITY_ON_RESUME");
+        Log.i(TAG, "ACTIVITY_ON_RESUME serviceState=" + VeinDetectionService.getServiceState());
         if (!mInPermissionFlow) {
             boolean running = VeinDetectionService.isRunning();
             setUIState(running, running ? "Status: Deteksi berjalan..." : "Status: Siap dimulai.");
@@ -172,10 +189,31 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
+        traceActivity("ACTIVITY_ON_PAUSE");
+        Log.i(TAG, "ACTIVITY_ON_PAUSE serviceState=" + VeinDetectionService.getServiceState()
+                + " capture_left_untouched=true");
         super.onPause();
         if (VeinDetectionService.isRunning()) {
             VeinDetectionService.setOverlayVisible(true);
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        // Activity destruction is intentionally independent from the foreground
+        // capture service. Explicit STOP remains the sole normal shutdown path.
+        traceActivity("ACTIVITY_ON_DESTROY");
+        super.onDestroy();
+    }
+
+    private void traceActivity(String event) {
+        Log.i(TAG, event + " wall=" + System.currentTimeMillis()
+                + " elapsed=" + android.os.SystemClock.elapsedRealtime()
+                + " pid=" + android.os.Process.myPid()
+                + " thread=" + Thread.currentThread().getName()
+                + " serviceState=" + VeinDetectionService.getServiceState()
+                + " projectionActive=" + VeinDetectionService.isRunning()
+                + " inferenceCount=" + VeinDetectionService.getInferenceCount());
     }
 
     private void onStartClicked() {
@@ -262,10 +300,19 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void startDetectionService(int resultCode, Intent projectionData) {
+        String validationMode = getIntent().getStringExtra(VeinDetectionService.EXTRA_VALIDATION_MODE);
+        if ("PROBE_LIKE".equals(validationMode)) {
+            Intent probeIntent = new Intent(this, ProbeLikeProjectionService.class)
+                    .putExtra("resultCode", resultCode).putExtra("data", projectionData);
+            ContextCompat.startForegroundService(this, probeIntent);
+            Log.i(TAG, "ProbeLikeProjectionService started");
+            return;
+        }
         Intent serviceIntent = new Intent(this, VeinDetectionService.class);
         serviceIntent.setAction(VeinDetectionService.ACTION_START);
         serviceIntent.putExtra(VeinDetectionService.EXTRA_RESULT_CODE, resultCode);
         serviceIntent.putExtra(VeinDetectionService.EXTRA_PROJECTION_DATA, projectionData);
+        if (validationMode != null) serviceIntent.putExtra(VeinDetectionService.EXTRA_VALIDATION_MODE, validationMode);
         ContextCompat.startForegroundService(this, serviceIntent);
         Log.d(TAG, "startForegroundService called.");
     }

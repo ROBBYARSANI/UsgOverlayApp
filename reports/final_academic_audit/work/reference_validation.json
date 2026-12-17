@@ -1,0 +1,258 @@
+[
+  {
+    "doi": "10.1136/emermed-2012-201652",
+    "status": "VERIFIED",
+    "title": "Ultrasound guidance for difficult peripheral venous access: systematic review and meta-analysis",
+    "publisher": "BMJ",
+    "type": "journal-article",
+    "published": {
+      "date-parts": [
+        [
+          2013,
+          7
+        ]
+      ]
+    }
+  },
+  {
+    "doi": "10.1002/jum.14954",
+    "status": "VERIFIED",
+    "title": "AIUM Practice Parameter for the Use of Ultrasound to Guide Vascular Access Procedures",
+    "publisher": "Wiley",
+    "type": "journal-article",
+    "published": {
+      "date-parts": [
+        [
+          2019,
+          3
+        ]
+      ]
+    }
+  },
+  {
+    "doi": "10.1109/JBHI.2024.3353343",
+    "status": "VERIFIED",
+    "title": "Improving Needle Tip Tracking and Detection in Ultrasound-Based Navigation System Using Deep Learning-Enabled Approach",
+    "publisher": "Institute of Electrical and Electronics Engineers (IEEE)",
+    "type": "journal-article",
+    "published": {
+      "date-parts": [
+        [
+          2024,
+          5
+        ]
+      ]
+    }
+  },
+  {
+    "doi": "10.1002/jum.15270",
+    "status": "VERIFIED",
+    "title": "Creation and Testing of a Deep Learning Algorithm to Automatically Identify and Label Vessels, Nerves, Tendons, and Bones on Cross‐sectional Point‐of‐Care Ultrasound Scans for Peripheral Intravenous Catheter Placement by Novices",
+    "publisher": "Wiley",
+    "type": "journal-article",
+    "published": {
+      "date-parts": [
+        [
+          2020,
+          9
+        ]
+      ]
+    }
+  },
+  {
+    "doi": "10.3390/sym12060938",
+    "status": "VERIFIED",
+    "title": "Despeckling Algorithm for Removing Speckle Noise from Ultrasound Images",
+    "publisher": "MDPI AG",
+    "type": "journal-article",
+    "published": {
+      "date-parts": [
+        [
+          2020,
+          6,
+          3
+        ]
+      ]
+    }
+  },
+  {
+    "doi": "10.1016/j.media.2017.07.005",
+    "status": "VERIFIED",
+    "title": "A survey on deep learning in medical image analysis",
+    "publisher": "Elsevier BV",
+    "type": "journal-article",
+    "published": {
+      "date-parts": [
+        [
+          2017,
+          12
+        ]
+      ]
+    }
+  },
+  {
+    "doi": "10.1007/978-3-319-24574-4_28",
+    "status": "VERIFIED",
+    "title": "U-Net: Convolutional Networks for Biomedical Image Segmentation",
+    "publisher": "Springer International Publishing",
+    "type": "book-chapter",
+    "published": {
+      "date-parts": [
+        [
+          2015
+        ]
+      ]
+    }
+  },
+  {
+    "doi": "10.1109/CVPR.2016.90",
+    "status": "VERIFIED",
+    "title": "Deep Residual Learning for Image Recognition",
+    "publisher": "IEEE",
+    "type": "proceedings-article",
+    "published": {
+      "date-parts": [
+        [
+          2016,
+          6
+        ]
+      ]
+    }
+  },
+  {
+    "doi": "10.1097/MEJ.0000000000000993",
+    "status": "VERIFIED",
+    "title": "The effects of ultrasound guidance on first-attempt success for difficult peripheral intravenous catheterization: a systematic review and meta-analysis",
+    "publisher": "Ovid Technologies (Wolters Kluwer Health)",
+    "type": "journal-article",
+    "published": {
+      "date-parts": [
+        [
+          2023,
+          4
+        ]
+      ]
+    }
+  },
+  {
+    "doi": "10.1155/2014/758439",
+    "status": "VERIFIED",
+    "title": "Ultrasound Image Enhancement Using Structure-Based Filtering",
+    "publisher": "Wiley",
+    "type": "journal-article",
+    "published": {
+      "date-parts": [
+        [
+          2014
+        ]
+      ]
+    }
+  },
+  {
+    "doi": "10.1186/s12938-017-0336-9",
+    "status": "VERIFIED",
+    "title": "Rayleigh-maximum-likelihood bilateral filter for ultrasound image enhancement",
+    "publisher": "Springer Science and Business Media LLC",
+    "type": "journal-article",
+    "published": {
+      "date-parts": [
+        [
+          2017,
+          12
+        ]
+      ]
+    }
+  },
+  {
+    "doi": "10.1109/TUFFC.2021.3090461",
+    "status": "VERIFIED",
+    "title": "A Generalized Approach for Automatic 3-D Geometry Assessment of Blood Vessels in Transverse Ultrasound Images Using Convolutional Neural Networks",
+    "publisher": "Institute of Electrical and Electronics Engineers (IEEE)",
+    "type": "journal-article",
+    "published": {
+      "date-parts": [
+        [
+          2021,
+          11
+        ]
+      ]
+    }
+  },
+  {
+    "doi": "10.1109/TCBB.2022.3222356",
+    "status": "VERIFIED",
+    "title": "A YOLOX-Based Deep Instance Segmentation Neural Network for Cardiac Anatomical Structures in Fetal Ultrasound Images",
+    "publisher": "Institute of Electrical and Electronics Engineers (IEEE)",
+    "type": "journal-article",
+    "published": {
+      "date-parts": [
+        [
+          2024,
+          7
+        ]
+      ]
+    }
+  },
+  {
+    "doi": "10.1109/TBME.2025.3594704",
+    "status": "VERIFIED",
+    "title": "Echo Flow-Induced Temporal Correlation Learning for Ultrasound Video Object Segmentation",
+    "publisher": "Institute of Electrical and Electronics Engineers (IEEE)",
+    "type": "journal-article",
+    "published": {
+      "date-parts": [
+        [
+          2026,
+          2
+        ]
+      ]
+    }
+  },
+  {
+    "doi": "10.1186/s12938-023-01105-y",
+    "status": "VERIFIED",
+    "title": "A comparison of point-tracking algorithms in ultrasound videos from the upper limb",
+    "publisher": "Springer Science and Business Media LLC",
+    "type": "journal-article",
+    "published": {
+      "date-parts": [
+        [
+          2023,
+          5,
+          24
+        ]
+      ]
+    }
+  },
+  {
+    "doi": "10.1109/EMBC40787.2023.10340868",
+    "status": "VERIFIED",
+    "title": "Creation of the Forearm 3D-Model with Veins from Transversal Ultrasonography Image Sequence",
+    "publisher": "IEEE",
+    "type": "proceedings-article",
+    "published": {
+      "date-parts": [
+        [
+          2023,
+          7,
+          24
+        ]
+      ]
+    }
+  },
+  {
+    "doi": "10.1016/j.media.2023.102847",
+    "status": "VERIFIED",
+    "title": "Learning-based needle tip tracking in 2D ultrasound by fusing visual tracking and motion prediction",
+    "publisher": "Elsevier BV",
+    "type": "journal-article",
+    "published": {
+      "date-parts": [
+        [
+          2023,
+          8
+        ]
+      ]
+    }
+  }
+]

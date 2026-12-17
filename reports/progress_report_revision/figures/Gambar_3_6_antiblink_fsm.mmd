@@ -1,0 +1,15 @@
+stateDiagram-v2
+  [*] --> SEARCH
+  SEARCH --> LOCKED: inference segar, deteksi ada
+  SEARCH --> SEARCH: inference segar, tidak ada deteksi
+  LOCKED --> LOCKED: inference segar, deteksi ada
+  LOCKED --> COAST: miss pertama
+  COAST --> LOCKED: inference segar, deteksi ada
+  COAST --> COAST: miss berikut, usia <= 344 ms
+  COAST --> LOST: miss berikut, usia > 344 ms
+  LOST --> LOCKED: inference segar, deteksi ada
+  LOST --> LOST: inference segar, tidak ada deteksi
+  note right of COAST
+    menampilkan lastFresh
+    tanpa prediksi gerak
+  end note

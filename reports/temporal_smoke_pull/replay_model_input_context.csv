@@ -1,0 +1,2 @@
+file,frame_index,video_timestamp_ms,overlay_visible,hud_visible,context
+replay_model_input_01.png,0,0.000,false,false,before any detection

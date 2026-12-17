@@ -1,0 +1,5 @@
+trial,application_id,scenario,checkpoint,pid,projection,frames,inference,onstop,result,notes
+1,com.example.usgandroidapp.v2,HOME,+15s,1461,ACTIVE,observed,0,NO,PASS_QUICK,Fresh projection consent; capture-only
+2,com.example.usgandroidapp.v2,HOME,+20s,unknown,ACTIVE,observed,0,NO,PASS_QUICK,Repeated clean-ID session
+3,com.example.usgandroidapp.v2,HOME,+20s,unknown,ACTIVE,observed,0,NO,PASS_QUICK,Repeated clean-ID session
+1,com.example.usgandroidapp.v2,SONOSTAR,+15s,16661,ACTIVE,observed,0,NO,PASS_QUICK,Direct SonoStar session was active

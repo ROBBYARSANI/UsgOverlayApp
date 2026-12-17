@@ -1,0 +1,319 @@
+{
+  "changed_paragraphs": [
+    33,
+    34,
+    36,
+    37,
+    38,
+    42,
+    43,
+    61,
+    90,
+    91,
+    92,
+    93,
+    97,
+    98,
+    101,
+    110,
+    113,
+    114,
+    126,
+    127,
+    131,
+    134,
+    143,
+    144,
+    148,
+    179,
+    180,
+    181,
+    192,
+    197,
+    198,
+    236,
+    299,
+    300,
+    311
+  ],
+  "mismatches": [
+    {
+      "paragraph": 35,
+      "current": [
+        "[1]",
+        "[6]"
+      ],
+      "expected": [
+        "[1], [6]"
+      ]
+    },
+    {
+      "paragraph": 310,
+      "current": [],
+      "expected": [
+        "[8]"
+      ]
+    },
+    {
+      "paragraph": 312,
+      "current": [
+        "[9]"
+      ],
+      "expected": []
+    },
+    {
+      "paragraph": 354,
+      "current": [],
+      "expected": [
+        "[1]",
+        "[13]"
+      ]
+    },
+    {
+      "paragraph": 355,
+      "current": [],
+      "expected": [
+        "[1]",
+        "[13]"
+      ]
+    },
+    {
+      "paragraph": 357,
+      "current": [],
+      "expected": [
+        "[14]",
+        "[15]",
+        "[5]"
+      ]
+    },
+    {
+      "paragraph": 359,
+      "current": [
+        "[3]",
+        "[9]"
+      ],
+      "expected": []
+    },
+    {
+      "paragraph": 360,
+      "current": [
+        "[3]",
+        "[9]"
+      ],
+      "expected": [
+        "[9]",
+        "[16]",
+        "[4]"
+      ]
+    },
+    {
+      "paragraph": 361,
+      "current": [],
+      "expected": [
+        "[17]"
+      ]
+    },
+    {
+      "paragraph": 362,
+      "current": [
+        "[1]",
+        "[5]",
+        "[4]"
+      ],
+      "expected": []
+    },
+    {
+      "paragraph": 364,
+      "current": [],
+      "expected": [
+        "[12]",
+        "[11]"
+      ]
+    },
+    {
+      "paragraph": 365,
+      "current": [
+        "[3]",
+        "[1]",
+        "[1]"
+      ],
+      "expected": []
+    },
+    {
+      "paragraph": 367,
+      "current": [],
+      "expected": [
+        "[18]",
+        "[19]"
+      ]
+    },
+    {
+      "paragraph": 371,
+      "current": [],
+      "expected": [
+        "[16]",
+        "[20]"
+      ]
+    },
+    {
+      "paragraph": 374,
+      "current": [],
+      "expected": [
+        "[2]",
+        "[3]",
+        "[21]"
+      ]
+    },
+    {
+      "paragraph": 376,
+      "current": [
+        "[1]"
+      ],
+      "expected": []
+    },
+    {
+      "paragraph": 377,
+      "current": [],
+      "expected": [
+        "[2]"
+      ]
+    },
+    {
+      "paragraph": 384,
+      "current": [],
+      "expected": [
+        "[1]"
+      ]
+    },
+    {
+      "paragraph": 387,
+      "current": [],
+      "expected": [
+        "[13]"
+      ]
+    },
+    {
+      "paragraph": 389,
+      "current": [
+        "[3]"
+      ],
+      "expected": []
+    },
+    {
+      "paragraph": 390,
+      "current": [],
+      "expected": [
+        "[4]"
+      ]
+    },
+    {
+      "paragraph": 392,
+      "current": [
+        "[9]"
+      ],
+      "expected": []
+    },
+    {
+      "paragraph": 393,
+      "current": [],
+      "expected": [
+        "[16]"
+      ]
+    },
+    {
+      "paragraph": 395,
+      "current": [
+        "[1]"
+      ],
+      "expected": []
+    },
+    {
+      "paragraph": 396,
+      "current": [],
+      "expected": [
+        "[17]"
+      ]
+    },
+    {
+      "paragraph": 398,
+      "current": [
+        "[1]"
+      ],
+      "expected": []
+    },
+    {
+      "paragraph": 399,
+      "current": [],
+      "expected": [
+        "[18]"
+      ]
+    },
+    {
+      "paragraph": 402,
+      "current": [],
+      "expected": [
+        "[3]"
+      ]
+    },
+    {
+      "paragraph": 405,
+      "current": [],
+      "expected": [
+        "[21]"
+      ]
+    },
+    {
+      "paragraph": 469,
+      "current": [
+        "[1, 3, 320, 320]"
+      ],
+      "expected": []
+    },
+    {
+      "paragraph": 475,
+      "current": [
+        "[1, 3, 320, 320]",
+        "[1, 37, 2100]",
+        "[1, 32, 80, 80]"
+      ],
+      "expected": []
+    },
+    {
+      "paragraph": 610,
+      "current": [
+        "[1,3,320,320]"
+      ],
+      "expected": []
+    },
+    {
+      "paragraph": 614,
+      "current": [
+        "[1, 3, 320, 320]",
+        "[1, 37, 2100]",
+        "[1, 32, 80, 80]"
+      ],
+      "expected": []
+    },
+    {
+      "paragraph": 625,
+      "current": [
+        "[1,3,320,320]"
+      ],
+      "expected": []
+    },
+    {
+      "paragraph": 627,
+      "current": [
+        "[1,37,2100]"
+      ],
+      "expected": []
+    },
+    {
+      "paragraph": 629,
+      "current": [
+        "[1,32,80,80]"
+      ],
+      "expected": []
+    }
+  ]
+}

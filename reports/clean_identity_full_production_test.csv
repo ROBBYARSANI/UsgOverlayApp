@@ -1,0 +1,7 @@
+trial,application_id,scenario,checkpoint,pid,projection,virtual_display,inference,overlay,onstop,result,notes
+1,com.example.usgandroidapp.v2,HOME,+15s,16661,ACTIVE,ACTIVE,observed,observed,NO,PASS_QUICK,Full production clean-ID quick gate
+1,com.example.usgandroidapp.v2,SONOSTAR,+125s,16661,ACTIVE,ACTIVE,observed,observed,NO,PASS_LONG_SINGLE,Direct SonoStar; one session exceeded 120 seconds
+2,com.example.usgandroidapp.v2,HOME,+20s,unknown,ACTIVE,ACTIVE,not recorded,not recorded,NO,PASS_QUICK,Repeated quick gate
+3,com.example.usgandroidapp.v2,HOME,+20s,unknown,ACTIVE,ACTIVE,not recorded,not recorded,NO,PASS_QUICK,Repeated quick gate
+2,com.example.usgandroidapp.v2,SONOSTAR,+120s,NOT_RUN,N/A,N/A,N/A,N/A,N/A,NOT_RUN,Formal 3-trial acceptance not completed
+3,com.example.usgandroidapp.v2,SONOSTAR,+120s,NOT_RUN,N/A,N/A,N/A,N/A,N/A,NOT_RUN,Formal 3-trial acceptance not completed

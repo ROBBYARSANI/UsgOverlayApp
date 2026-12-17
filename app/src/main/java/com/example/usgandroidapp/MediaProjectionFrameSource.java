@@ -9,12 +9,14 @@ import android.media.ImageReader;
 import android.media.projection.MediaProjection;
 import android.os.Handler;
 import android.os.SystemClock;
+import android.util.Log;
 
 import java.nio.ByteBuffer;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Raw screen frames supplied by MediaProjection for the legacy/live path. */
 public final class MediaProjectionFrameSource implements FrameSource {
+    private static final String TAG = "MediaProjectionFrameSource";
     private final MediaProjection projection;
     private final int width;
     private final int height;
@@ -25,6 +27,7 @@ public final class MediaProjectionFrameSource implements FrameSource {
     private ImageReader imageReader;
     private VirtualDisplay virtualDisplay;
     private Listener listener;
+    private MediaProjection.Callback projectionCallback;
     private int frameIndex;
 
     public MediaProjectionFrameSource(MediaProjection projection, int width, int height,
@@ -44,14 +47,16 @@ public final class MediaProjectionFrameSource implements FrameSource {
         this.listener = listener;
         frameIndex = 0;
 
-        projection.registerCallback(new MediaProjection.Callback() {
+        projectionCallback = new MediaProjection.Callback() {
             @Override
             public void onStop() {
+                Log.w(TAG, "MEDIA_PROJECTION_ON_STOP reason=system_or_user_revocation");
                 running.set(false);
                 Listener current = MediaProjectionFrameSource.this.listener;
                 if (current != null) current.onCompleted();
             }
-        }, callbackHandler);
+        };
+        projection.registerCallback(projectionCallback, callbackHandler);
 
         imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2);
         imageReader.setOnImageAvailableListener(this::onImageAvailable, callbackHandler);
@@ -102,6 +107,11 @@ public final class MediaProjectionFrameSource implements FrameSource {
     @Override
     public void stop() {
         if (!running.getAndSet(false) && imageReader == null && virtualDisplay == null) return;
+        if (projection != null && projectionCallback != null) {
+            try { projection.unregisterCallback(projectionCallback); }
+            catch (Exception error) { Log.w(TAG, "unregisterCallback: " + error); }
+            projectionCallback = null;
+        }
         if (imageReader != null) {
             imageReader.setOnImageAvailableListener(null, null);
             imageReader.close();
@@ -112,6 +122,7 @@ public final class MediaProjectionFrameSource implements FrameSource {
             virtualDisplay = null;
         }
         listener = null;
+        Log.i(TAG, "CAPTURE_RESOURCES_RELEASED");
     }
 
     @Override

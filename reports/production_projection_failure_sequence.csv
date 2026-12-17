@@ -1,0 +1,5 @@
+timestamp,elapsed_ms,event,mode,pid,projection_active,virtual_display_active,inference_count,overlay_attached,caller,ordering
+2026-12-10 16:52:42.668,0,VALIDATION_MODE=MP_MODE_CAPTURE_ONLY,MP_MODE_CAPTURE_ONLY,2459,false,false,0,false,MainActivity/service startup,baseline
+2026-12-10 16:52:42.757,89,PROJECTION_CREATED,MP_MODE_CAPTURE_ONLY,2459,true,true,0,false,MediaProjectionFrameSource.start,baseline active
+2026-12-10 16:52:56.324,13656,MEDIA_PROJECTION_ON_STOP,MP_MODE_CAPTURE_ONLY,2459,false,false,0,false,system callback,first failure
+2026-12-10 16:52:56.345,13677,SERVICE_CLEANUP_AFTER_CALLBACK,MP_MODE_CAPTURE_ONLY,2459,false,false,0,false,VeinDetectionService callback,downstream cleanup

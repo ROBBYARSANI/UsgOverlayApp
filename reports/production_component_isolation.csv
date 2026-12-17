@@ -1,0 +1,11 @@
+mode,overlay,yolo,temporal,home_result,sonostar_result,first_failure,notes
+EXTERNAL_PROBE,none,no,no,PASS_120S,PASS_120S,NONE,Separate package control PID 19350
+MP_MODE_CAPTURE_ONLY,no,no,no,FAIL,NOT_RUN,MEDIA_PROJECTION_ON_STOP,Same production package; projection null after HOME at 16:52:56.324
+MP_MODE_CAPTURE_ONLY_FRESH_STATE,no,no,no,FAIL,NOT_RUN,MEDIA_PROJECTION_ON_STOP,pm clear plus fresh consent; PID 32283, onStop at 16:54:23.117
+MP_MODE_CAPTURE_PREPROCESS,not_run,no,no,NOT_RUN,NOT_RUN,NOT_RUN,Stopped after capture-only boundary
+MP_MODE_YOLO_NO_OVERLAY,not_run,yes,no,NOT_RUN,NOT_RUN,NOT_RUN,Stopped after capture-only boundary
+MP_MODE_TEMPORAL_NO_OVERLAY,not_run,yes,yes,NOT_RUN,NOT_RUN,NOT_RUN,Stopped after capture-only boundary
+MP_MODE_STATIC_OVERLAY,not_run,no,no,NOT_RUN,NOT_RUN,NOT_RUN,Stopped after capture-only boundary
+MP_MODE_HUD_OVERLAY,not_run,no,no,NOT_RUN,NOT_RUN,NOT_RUN,Stopped after capture-only boundary
+MP_MODE_FULL_OVERLAY,not_run,yes,yes,NOT_RUN,NOT_RUN,NOT_RUN,Stopped after capture-only boundary
+MP_MODE_FULL_PRODUCTION,not_run,yes,yes,KNOWN_FAIL,KNOWN_FAIL,MEDIA_PROJECTION_ON_STOP,Prior physical trace

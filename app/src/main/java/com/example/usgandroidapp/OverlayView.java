@@ -428,8 +428,10 @@ public class OverlayView extends View {
         canvas.drawCircle(mStickyCx, mStickyCy, 5f, mCirclePaint);
 
         // 5. Label info diletakkan di LUAR bbox agar tidak menutupi lumen vena
+        String depthLabel = (Float.isNaN(mStickyDepthMm) || Float.isInfinite(mStickyDepthMm))
+                ? "--" : String.format(Locale.US, "%.1f mm", mStickyDepthMm);
         String label = String.format(Locale.US,
-                "Conf: %.0f%%  Depth: %.1f mm", mStickyConf * 100f, mStickyDepthMm);
+                "Conf: %.0f%%  Depth: %s", mStickyConf * 100f, depthLabel);
         float labelY = (mStickyT > 55f) ? (mStickyT - 12f) : (mStickyB + 36f);
         drawLabel(canvas, label, mStickyL, labelY);
 

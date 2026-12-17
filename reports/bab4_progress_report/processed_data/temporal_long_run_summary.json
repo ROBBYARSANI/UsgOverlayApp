@@ -1,0 +1,40 @@
+{
+  "inference_events": 1700,
+  "inference_latency_ms": {
+    "n": 1700,
+    "mean": 340.3788017647059,
+    "sd_population": 25.445761396075316,
+    "p50": 336.8155,
+    "p90": 346.7525,
+    "p95": 350.34419999999994,
+    "p99": 426.2949899999999,
+    "minimum": 323.487,
+    "maximum": 708.655
+  },
+  "fresh_interval_ms_excluding_first": {
+    "n": 1699,
+    "mean": 371.2246221306651,
+    "sd_population": 26.963594869550196,
+    "p50": 367.512,
+    "p90": 379.0844,
+    "p95": 385.3205,
+    "p99": 468.24053999999995,
+    "minimum": 350.546,
+    "maximum": 751.273
+  },
+  "state_after_counts": {
+    "SEARCH": 47,
+    "LOCKED": 629,
+    "COAST": 77,
+    "LOST": 947
+  },
+  "state_transition_counts": {
+    "SEARCH->LOCKED": 1,
+    "LOCKED->COAST": 77,
+    "COAST->LOST": 57,
+    "LOST->LOCKED": 56,
+    "COAST->LOCKED": 20
+  },
+  "bbox_mask_mismatch_rows": 0,
+  "depth_visible_after_lost_rows": 0
+}

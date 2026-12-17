@@ -1,0 +1,17 @@
+flowchart TB
+  P["Probe USG wireless / aplikasi vendor"] --> L["Tablet Android SM-T295"]
+  subgraph L["Tablet Android"]
+    M["Live: MediaProjectionFrameSource"]
+    R["Replay: RecordedVideoFrameSource"]
+    S["VeinDetectionService / ReplayActivity"]
+    Y["YoloDetector + TensorFlow Lite CPU"]
+    O["OverlayView / ReplayDisplayView"]
+    M --> S --> Y --> O
+    R --> Y
+  end
+  O --> U["Operator: bantuan visual"]
+  J["Modul jarum (rencana)"] -.-> O
+  classDef actual fill:#DFF4E5,stroke:#147A43,color:#111;
+  classDef plan fill:#FFF0D6,stroke:#B56B00,color:#111,stroke-dasharray:5 4;
+  class P,M,R,S,Y,O,U actual;
+  class J plan;

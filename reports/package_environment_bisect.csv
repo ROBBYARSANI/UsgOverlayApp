@@ -1,0 +1,4 @@
+variant,components_added,components_removed,projection_home_30s,projection_home_120s,projection_sonostar_120s,onstop,result
+alternate_id_minimal,none,none,PASS,PASS,PASS,NO,CONTROL_PASS
+exact_production_id_minimal,none,none,FAIL_OBSERVED,FAIL_OBSERVED,NOT_RUN,YES,PACKAGE_IDENTITY_OR_STATE
+full_production,all production,none,FAIL,FAIL,NOT_RUN,YES,KNOWN_FAIL

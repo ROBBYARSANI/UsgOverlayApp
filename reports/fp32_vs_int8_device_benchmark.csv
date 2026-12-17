@@ -1,0 +1,3 @@
+device,model,run_type,status,latency_ms,p95_ms,fps,thermal,notes
+SM-T295,FP32,clean_direct_replay,NOT_RUN,N/A,N/A,N/A,N/A,Clean source exists; direct physical replay was not started in this controlled rejection
+SM-T295,INT8,clean_direct_replay,NOT_RUN,N/A,N/A,N/A,N/A,No valid full-integer candidate

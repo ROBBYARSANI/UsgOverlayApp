@@ -1,0 +1,9 @@
+checkpoint,method,pid,service_state,media_projection,virtual_display,inference,status,notes
+T0,direct_launch,24043,started_foreground,ACTIVE,ACTIVE,increasing,PASS,Detector foreground before launching SonoStar
+T1,direct_launch,24043,started,ACTIVE,ACTIVE,not instrumented,PASS,Immediately after am start com.sonostar.wirelessusg/.MainActivity
+T11,direct_launch,32442,started_or_restarted,NULL,RELEASED,stopped,FAIL,Projection already null about 11 seconds after direct launch
+T30,direct_launch,unknown,started_record,NULL,RELEASED,stopped,FAIL,dumpsys media_projection null
+T60,direct_launch,unknown,started_record,NULL,RELEASED,stopped,FAIL,dumpsys media_projection null
+T120,direct_launch,32442,started_record,NULL,RELEASED,stopped,FAIL,dumpsys media_projection null
+T1,recents_switch,16822,started_foreground,NULL,RELEASED,stopped,FAIL,Recents opened and WirelessUSG card selected; projection null immediately after selection
+T10,recents_switch,16822,started,NULL,RELEASED,stopped,FAIL,Projection remained null at +10 seconds

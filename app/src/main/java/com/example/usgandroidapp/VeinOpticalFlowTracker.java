@@ -79,7 +79,7 @@ public class VeinOpticalFlowTracker {
         public float cx = 0f;
         public float cy = 0f;
         public float confidence = 0f;
-        public float depthMm = 0f;
+        public float depthMm = Float.NaN;
         public Bitmap maskBitmap = null;
         public final Matrix maskMatrix = new Matrix();
 
@@ -152,7 +152,7 @@ public class VeinOpticalFlowTracker {
     private float mCurrentCx = 0f;
     private float mCurrentCy = 0f;
     private float mCurrentConfidence = 0f;
-    private float mCurrentDepthMm = 0f;
+    private float mCurrentDepthMm = Float.NaN;
     private Bitmap mReferenceMask = null;
     private final Matrix mAccumulatedMatrix = new Matrix();
 

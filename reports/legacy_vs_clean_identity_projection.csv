@@ -1,0 +1,3 @@
+identity,application_id,home_result,sonostar_result,onstop,first_failure,notes
+LEGACY,com.example.usgandroidapp,FAIL,FAIL,YES,~13s,Historical full and exact-ID minimal failures
+CLEAN,com.example.usgandroidapp.v2,PASS_QUICK,PASS_125S,NO,N/A,Full clean-ID session survived direct SonoStar >120s; HOME only quick repetitions

@@ -1,0 +1,5 @@
+step,variant,difference_added,home_result,sonostar_result,gate,status
+0,External probe,none,PASS_120S,PASS_120S,120s,baseline
+1,ProbeLike production package,production package/application environment,FAIL_OBSERVED,FAIL_OBSERVED,15-30s,first failing transition
+2,ProdLike probe package,production-like HandlerThread/capture settings,PASS_QUICK,PASS_QUICK,30s,reverse transplant passes quick gate
+3,Production full package,full VeinDetectionService + package,FAIL,FAIL,prior physical result,known failure

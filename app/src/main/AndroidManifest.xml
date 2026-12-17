@@ -47,6 +47,10 @@
             android:name=".VeinDetectionService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
+        <service
+            android:name=".ProbeLikeProjectionService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
 
     </application>
 

@@ -1,0 +1,5 @@
+variant,consent,service_start,foreground_type,get_media_projection,callback,image_reader,virtual_display,handler,result
+External probe,Activity result,ProbeService,MEDIA_PROJECTION,after foreground,registered,RGBA_8888 maxImages=2,autoMirror,main looper,PASS
+ProbeLike production package,Activity result,ProbeLikeProjectionService,MEDIA_PROJECTION,after foreground,registered,RGBA_8888 maxImages=2,autoMirror,main looper,FAIL after HOME
+ProdLike probe package,Activity result,ProdLikeService,MEDIA_PROJECTION,after foreground,registered,RGBA_8888 maxImages=2,autoMirror,VeinCaptureThread,PASS quick gate
+Production capture,Activity result,VeinDetectionService,MEDIA_PROJECTION,after foreground,registered,RGBA_8888 maxImages=2,autoMirror,VeinCaptureThread,FAIL

@@ -1,0 +1,10 @@
+scenario,checkpoint,pid,media_projection,virtual_display,frames_received,last_frame_timestamp,status,notes
+HOME,T0_foreground_30s,19350,ACTIVE,ACTIVE,~39,observed_in_logcat,PASS,Independent probe baseline valid
+HOME,T1_immediately_after_HOME,19350,ACTIVE,ACTIVE,~42,observed_in_logcat,PASS,PID unchanged and dumpsys active
+HOME,T10_after_HOME,19350,ACTIVE,ACTIVE,72,1796895662700,PASS,Frames continued after HOME
+HOME,T60_after_HOME,19350,ACTIVE,ACTIVE,observed,observed,PASS,Projection dump active
+HOME,T120_after_HOME,19350,ACTIVE,ACTIVE,observed,observed,PASS,Projection dump active; no onStop in clean run
+DIRECT_SONOSTAR,T1,19350,ACTIVE,ACTIVE,150+,observed,PASS,Direct SonoStar launch did not revoke probe projection
+DIRECT_SONOSTAR,T10,19350,ACTIVE,ACTIVE,169,observed,PASS,Frames continued
+DIRECT_SONOSTAR,T60,19350,ACTIVE,ACTIVE,342,observed,PASS,Projection dump active
+DIRECT_SONOSTAR,T120,19350,ACTIVE,ACTIVE,observed,observed,PASS,Projection dump active at final checkpoint

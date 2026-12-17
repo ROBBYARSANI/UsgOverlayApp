@@ -1,0 +1,3 @@
+version,commit,apk_sha256,device,android,foreground_baseline,pid_t0,pid_home,pid_home_plus_10s,projection_t0,projection_home,projection_home_plus_10s,sonostar_result,status,notes
+OLD_ARCHIVED,138e3420c11c0963e148fa35a6396c9db06e05cf,ED23768D54E7B84341542774A77C233CE5F356471341ED8DECAEDE5E17322E67,SM-T295,11,PASS,6150,"6150 15331",,ACTIVE,NULL,NULL,NOT_TESTED,FAIL_HOME,Archived APK projection became null after HOME; PID was not stable through +10 s
+CURRENT,7c8c1e0843260a589e857e5429702a47e4238086,54296558250371C628EE93058B3FE667AE22CB6D15586B99B306BF33D5D40F99,SM-T295,11,PASS,21691,21691,21691,ACTIVE,NULL,NULL,NOT_TESTED,FAIL_HOME,MediaProjection stopped after HOME; SonoStar phase was gated

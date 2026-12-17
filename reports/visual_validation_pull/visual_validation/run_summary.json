@@ -1,0 +1,10 @@
+{
+  "status": "complete",
+  "run_label": "visual_validation",
+  "model": "YoloV8_320.tflite",
+  "frame_source": "RecordedVideoFrameSource",
+  "media_projection_used": false,
+  "completed_inferences": 154,
+  "detections": 1,
+  "audit_samples": 3
+}

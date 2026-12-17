@@ -1,0 +1,3 @@
+transition,count,review_class
+COAST->LOST,57,UNREVIEWED
+LOST->LOCKED,56,UNREVIEWED

@@ -1,0 +1,13 @@
+flowchart LR
+  A["Citra USG / video sumber"] --> B["FrameSource"]
+  B --> C["ROI, letterbox, NCHW FP32"]
+  C --> D["YOLOv8-seg TFLite"]
+  D --> E["Filter, NMS, decode mask"]
+  E --> F["Geometri mask & profil kedalaman"]
+  E --> G["Anti-Blink FSM"]
+  G --> H["OverlayView: bbox, mask, kedalaman"]
+  I["Deteksi/track jarum dan sudut\n(rencana)"] -.-> H
+  classDef actual fill:#DFF4E5,stroke:#147A43,color:#111;
+  classDef plan fill:#FFF0D6,stroke:#B56B00,color:#111,stroke-dasharray:5 4;
+  class A,B,C,D,E,F,G,H actual;
+  class I plan;

@@ -1,0 +1,10 @@
+flowchart TD
+  A["Video USG + phantom / jaringan"] --> B["Anotasi tip dan shaft\nserta referensi fisik"]
+  B --> C["Pelatihan detector jarum\n(rencana)"]
+  C --> D["Tip (x,y), orientasi shaft"]
+  D --> E["Asosiasi temporal dan quality gate\n(rencana)"]
+  E --> F["Kedalaman tip & sudut bidang 2D"]
+  F --> G["Bandingkan dengan mask lumen vena"]
+  G --> H["Lokalisasi, angular error,\nkesesuaian tip-lumen"]
+  classDef plan fill:#FFF0D6,stroke:#B56B00,color:#111,stroke-dasharray:5 4;
+  class A,B,C,D,E,F,G,H plan;

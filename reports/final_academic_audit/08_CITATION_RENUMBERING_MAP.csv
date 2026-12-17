@@ -1,0 +1,38 @@
+old_number,new_number,identity,action,reason
+1,1,Egan 2013,merged,Clinical DVA/ultrasound support
+2,1,Egan 2013,replaced,General DVA access claim mapped to a verified source
+3,3,Che 2024,retained,Needle detection/tracking context
+4,4,Blaivas 2020,retained,Deep-learning US context
+5,5,Choi 2020,retained,Speckle/despeckling context
+6,1,Egan 2013,merged,Duplicate DVA support
+7,6,Szabo 2014,replaced,Ultrasound physics/B-mode support
+8,9,Ronneberger 2015,renumbered,U-Net source
+11,3,Che 2024,merged,Needle context
+13,1,Egan 2013,replaced,DVA claim support
+14,1,Egan 2013,merged,US guidance clinical support
+15,13,Poulsen 2023,renumbered,First-attempt success meta-analysis
+16,6,Szabo 2014,replaced,Ultrasound physics
+17,5,Choi 2020,merged,Speckle support
+18,5,Choi 2020,merged,Speckle model/preprocessing context
+19,7,Litjens 2017,replaced,Medical-image deep-learning overview
+20,8,Goodfellow et al. 2016,replaced,CNN/deep-learning theory
+22,10,He et al. 2016,renumbered,ResNet source
+26,1,Egan 2013,renumbered,Duplicate work merged
+27,13,Poulsen 2023,renumbered,Retained clinical meta-analysis
+28,,Zaki et al. 2025,removed,Verified but unused
+29,14,Ueng et al. 2014,renumbered,Image enhancement
+30,15,Li et al. 2017,renumbered,RML-BF literature
+31,5,Choi and Jeong 2020,merged,Duplicate despeckling source
+32,9,Ronneberger et al. 2015,merged,Duplicate U-Net source
+33,16,de Ruijter et al. 2021,renumbered,Vessel geometry
+34,4,Blaivas et al. 2020,merged,Duplicate deep-learning US source
+35,17,Lu et al. 2024,renumbered,Instance segmentation context
+36,,Du et al. 2022,removed,Verified but unused
+37,20,Kinoshita et al. 2023,renumbered,Sequence geometry
+38,18,Wang et al. 2026,renumbered,Temporal context
+39,19,Magana-Salgado et al. 2023,renumbered,Tracker limitations
+40,3,Che et al. 2024,merged,Duplicate needle paper
+41,21,Yan et al. 2023,renumbered,Needle tracking
+42,2,AIUM 2019,renumbered,Vascular-access practice parameter
+43,12,TensorFlow Lite documentation,renumbered,Framework behavior
+44,11,Ultralytics documentation,renumbered,YOLO segmentation documentation

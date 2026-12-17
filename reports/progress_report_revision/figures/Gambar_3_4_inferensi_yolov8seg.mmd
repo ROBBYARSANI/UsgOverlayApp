@@ -1,0 +1,10 @@
+flowchart LR
+  A["Input NCHW FP32\n1 x 3 x 320 x 320"] --> B["YOLOv8-seg TFLite"]
+  B --> C["Output 0\n1 x 37 x 2100\nbbox, conf, coeff"]
+  B --> D["Output 1\n1 x 32 x 80 x 80\nprototype masks"]
+  C --> E["Kandidat post-NMS"]
+  D --> F["Kombinasi coeff x prototype"]
+  E --> F
+  F --> G["Mask terpotong & deteksi vena"]
+  classDef actual fill:#DFF4E5,stroke:#147A43,color:#111;
+  class A,B,C,D,E,F,G actual;

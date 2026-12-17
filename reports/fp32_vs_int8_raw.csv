@@ -1,0 +1,3 @@
+model,source,status,frames,notes
+FP32,YoloV8_320.tflite,REFERENCE_FROZEN,NOT_RUN,Clean source videos exist under D:/D4 TEKNIK KOMPUTER/TA/Data_Citra_USG; paired run was not started because INT8 candidate was rejected
+INT8,YoloV8_320_int8_candidate.tflite,NOT_RUN,0,Full-integer candidate was not produced

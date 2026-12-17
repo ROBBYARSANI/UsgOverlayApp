@@ -1,0 +1,11 @@
+flowchart TD
+  A["Bitmap sumber"] --> B{"Sumber sesuai profil?"}
+  B --> C["ROI: 60% W, 45% H, top 7% (live)"]
+  C --> D["Resize berasio ke 320 x 320"]
+  D --> E["Padding / letterbox"]
+  E --> F["RGB / 255 lewat LUT"]
+  F --> G["Tensor NCHW float32 [1,3,320,320]"]
+  G --> H["TFLite Interpreter"]
+  B --> I["Profil kedalaman tidak valid\n-> kedalaman NaN"]
+  classDef actual fill:#DFF4E5,stroke:#147A43,color:#111;
+  class A,B,C,D,E,F,G,H,I actual;

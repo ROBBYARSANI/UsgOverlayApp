@@ -1,0 +1,10 @@
+java.lang.IllegalStateException: temporal smoke hard timeout
+	at com.example.usgandroidapp.ReplayActivity.lambda$onCreate$0$com-example-usgandroidapp-ReplayActivity(ReplayActivity.java:123)
+	at com.example.usgandroidapp.ReplayActivity$$ExternalSyntheticLambda4.run(Unknown Source:2)
+	at android.os.Handler.handleCallback(Handler.java:938)
+	at android.os.Handler.dispatchMessage(Handler.java:99)
+	at android.os.Looper.loop(Looper.java:246)
+	at android.app.ActivityThread.main(ActivityThread.java:8653)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:602)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:1130)

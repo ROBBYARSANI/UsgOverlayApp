@@ -1,0 +1,3 @@
+﻿MEDIA PROJECTION MANAGER (dumpsys media_projection)
+Media Projection: 
+(com.example.usgandroidapp, uid=10006): TYPE_SCREEN_CAPTURE

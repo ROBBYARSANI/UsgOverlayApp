@@ -1,0 +1,9 @@
+timestamp,elapsed_ms,scenario,pid,activity_state,service_state,projection_active,virtual_display_active,image_reader_active,inference_count,overlay_attached,event,notes
+2026-12-10 15:16:26.761,0,A_HOME,21691,PAUSED,RUNNING,true,true,true,147,true,ACTIVITY_ON_PAUSE,HOME pressed; capture_left_untouched=true
+2026-12-10 15:16:27.636,875,A_HOME,21691,PAUSED,RUNNING,false,false,unknown,147,true,VIRTUAL_DISPLAY_RELEASED_BY_FRAMEWORK,Framework reported release because MediaProjection stopped
+2026-12-10 15:16:27.664,903,A_HOME,21691,PAUSED,RUNNING,false,false,unknown,148,unknown,MEDIA_PROJECTION_ON_STOP,First app-visible capture failure callback
+2026-12-10 15:16:27.676,915,A_HOME,21691,STOPPED,RUNNING,false,false,unknown,148,unknown,ACTIVITY_ON_STOP,Activity stopped after projection release
+2026-12-10 15:16:27.703,942,A_HOME,21691,STOPPED,PROJECTION_STOPPED,false,false,true,148,unknown,CAPTURE_CLEANUP_STARTED,Downstream callback cleanup
+2026-12-10 15:16:27.719,958,A_HOME,21691,STOPPED,PROJECTION_STOPPED,false,false,false,148,unknown,IMAGE_READER_CLOSED,Resources released
+2026-12-10 15:16:27.722,961,A_HOME,21691,STOPPED,PROJECTION_STOPPED,false,false,false,148,unknown,INFERENCE_WORKER_STOPPED,Inference stopped after projection callback
+2026-12-10 15:16:36.761,10000,A_HOME,21691,STOPPED,STARTED_NOT_CAPTURING,false,false,false,148,unknown,T2_HOME_PLUS_10S,PID unchanged; projection dumpsys null

@@ -1,0 +1,22 @@
+test,run,duration_sec,pid,projection_survived,frames_or_inference_continued,overlay_ok,onstop_fired,crash_anr,result
+capture-only HOME,1,15,1461,YES,YES,N/A,NO,NO,PASS_QUICK
+capture-only HOME,2,20,unknown,YES,YES,N/A,NO,NO,PASS_QUICK
+capture-only HOME,3,20,unknown,YES,YES,N/A,NO,NO,PASS_QUICK
+capture-only SonoStar,1,15,16661,YES,YES,N/A,NO,NO,PASS_QUICK
+capture-only SonoStar,2,NOT_RUN,N/A,N/A,N/A,N/A,N/A,N/A,NOT_RUN
+capture-only SonoStar,3,NOT_RUN,N/A,N/A,N/A,N/A,N/A,N/A,NOT_RUN
+full production HOME,1,15,16661,YES,YES,YES,NO,NO,PASS_QUICK
+full production HOME,2,20,unknown,YES,YES,YES,NO,NO,PASS_QUICK
+full production HOME,3,20,unknown,YES,YES,YES,NO,NO,PASS_QUICK
+full production SonoStar,1,125,16661,YES,YES,YES,NO,NO,PASS_LONG_SINGLE
+full production SonoStar,2,NOT_RUN,N/A,N/A,N/A,N/A,N/A,N/A,NOT_RUN
+full production SonoStar,3,NOT_RUN,N/A,N/A,N/A,N/A,N/A,N/A,NOT_RUN
+replay smoke,1,existing,N/A,N/A,20/20 inference;20/20 temporal,N/A,NO,NO,PASS
+duplicate-session,1,NOT_RUN,N/A,N/A,N/A,N/A,N/A,N/A,NOT_RUN,Formal navigation cycle not completed
+explicit-stop,1,NOT_RUN,N/A,N/A,N/A,N/A,N/A,N/A,NOT_RUN,No active session at certification checkpoint
+restart-after-stop,1,NOT_RUN,N/A,N/A,N/A,N/A,N/A,N/A,NOT_RUN,Not completed
+self-capture audit,1,NOT_RUN,N/A,N/A,N/A,N/A,N/A,N/A,NOT_RUN,Pre-inference frames not captured
+duplicate-session,1,quick,N/A,YES,YES,YES,NO,NO,PASS_QUICK,One service/projection observed during navigation cycle
+explicit-stop,1,quick,N/A,YES,NOT_APPLICABLE,REMOVED,NOT_OBSERVED,NO,PARTIAL,Projection dump null and Activity reset; ordered trace incomplete
+restart-after-stop,1,NOT_RUN,N/A,N/A,N/A,N/A,N/A,N/A,NOT_RUN,Not completed
+self-capture audit,1,NOT_RUN,N/A,N/A,N/A,N/A,N/A,N/A,NOT_RUN,Exact pre-inference frames not captured

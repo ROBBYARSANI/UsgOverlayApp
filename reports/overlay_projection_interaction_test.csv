@@ -1,0 +1,7 @@
+mode,overlay_attached,home_projection,sonostar_projection,status,notes
+CAPTURE_ONLY,false,FAIL,NOT_RUN,NOT_CAUSAL_BOUNDARY,Projection failed without WindowManager overlay
+STATIC_OVERLAY,not_run,NOT_RUN,NOT_RUN,NOT_RUN,Not reached after earlier boundary
+HUD_ONLY,not_run,NOT_RUN,NOT_RUN,NOT_RUN,Not reached after earlier boundary
+BBOX_ONLY,not_run,NOT_RUN,NOT_RUN,NOT_RUN,Not reached after earlier boundary
+MASK_ONLY,not_run,NOT_RUN,NOT_RUN,NOT_RUN,Not reached after earlier boundary
+FULL_OVERLAY,not_run,KNOWN_FAIL,KNOWN_FAIL,KNOWN_FAIL,Existing full-production result

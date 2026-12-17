@@ -1,0 +1,2 @@
+device,run_id,elapsed_s,frames,inference_median_ms,inference_mean_ms,inference_p95_ms,inference_max_ms,pipeline_median_ms,pipeline_p95_ms,pipeline_max_ms,fresh_fps,interval_mean_ms,interval_p95_ms,ram_pss,java_heap,native_heap,thermal_status,battery_temp_c,status
+SM-T295,smt295_fp32_validation,641.977,1525,340.372,387.898,560.177,2173.600,349.288,569.370,2190.161,2.375,420.067,590.753,NOT_AVAILABLE,NOT_AVAILABLE,NOT_AVAILABLE,0,31.3,PARTIAL_10MIN_REPLAY

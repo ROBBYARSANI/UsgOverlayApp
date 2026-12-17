@@ -1,0 +1,13 @@
+flowchart LR
+  A["Mask foreground dalam bbox"] --> B["Komponen terhubung 8-neighbor terbesar"]
+  B --> C["y anterior = min(y)"]
+  B --> D["y pusat = mean(y)"]
+  B --> E["y posterior = max(y)"]
+  F["Profil SM_T295_D20\n1280 x 800; scan 56-416 px; D=20 mm"] --> G["s = 20/(416-56)\nmm/pixel"]
+  C --> H["d anterior=(y anterior-y skin)s"]
+  D --> I["d pusat=(y pusat-y skin)s"]
+  E --> J["d posterior=(y posterior-y skin)s"]
+  G --> H & I & J
+  K["Sumber/resolusi tidak cocok"] --> L["Depth = NaN / '--'"]
+  classDef actual fill:#DFF4E5,stroke:#147A43,color:#111;
+  class A,B,C,D,E,F,G,H,I,J,K,L actual;

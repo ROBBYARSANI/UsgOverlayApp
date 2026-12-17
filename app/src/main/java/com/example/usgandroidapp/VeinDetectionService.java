@@ -27,11 +27,14 @@ import androidx.core.app.NotificationCompat;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.security.MessageDigest;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * VeinDetectionService.java — YOLOv8-Seg Edition
@@ -63,6 +66,7 @@ public class VeinDetectionService extends Service {
     public static final String ACTION_STOP  = "com.example.usgandroidapp.ACTION_STOP";
     public static final String ACTION_CAPTURE_MODEL_INPUT =
             "com.example.usgandroidapp.CAPTURE_MODEL_INPUT";
+    public static final String EXTRA_VALIDATION_MODE = "validation_mode";
     public static final String EXTRA_CAPTURE_MODE = "capture_mode";
 
     public static final String EXTRA_RESULT_CODE     = "extra_result_code";
@@ -73,6 +77,11 @@ public class VeinDetectionService extends Service {
 
     private static volatile boolean              sIsRunning = false;
     private static volatile VeinDetectionService sInstance  = null;
+    public enum ServiceState { STOPPED, STARTING, RUNNING, PROJECTION_STOPPED, ERROR }
+    private static volatile ServiceState sServiceState = ServiceState.STOPPED;
+    private final AtomicLong mInferenceCount = new AtomicLong();
+    private volatile boolean mProjectionActive;
+    private volatile boolean mVirtualDisplayActive;
 
     // Selected after clean replay A/B: old FP32 detector + minimal anti-blink only.
     public static volatile TemporalMode sTemporalMode = TemporalMode.MINIMAL_ANTIBLINK;
@@ -99,6 +108,8 @@ public class VeinDetectionService extends Service {
     private int     mScreenDensity;
     private boolean mOverlayVisible = true;
     private boolean mCleanupDone    = false;
+    // Validation-only differential mode. Null preserves normal production behavior.
+    private String mValidationMode;
 
     // ─────────────────────────────────────────────────────────────
     // LATEST-FRAME DROPPING PIPELINE
@@ -173,6 +184,7 @@ public class VeinDetectionService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        trace("SERVICE_ON_CREATE");
         sInstance    = this;
         mCleanupDone = false;
         mProjectionManager = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
@@ -189,55 +201,102 @@ public class VeinDetectionService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent == null) { stopSelf(); return START_NOT_STICKY; }
+        trace("SERVICE_ON_START_COMMAND action=" + (intent == null ? "null" : intent.getAction()));
+        if (intent == null) { Log.w(TAG, "onStartCommand null intent"); return START_NOT_STICKY; }
         String action = intent.getAction();
 
         if (ACTION_START.equals(action)) {
+            if (sIsRunning || sServiceState == ServiceState.STARTING) {
+                Log.i(TAG, "START_IGNORED already_active state=" + sServiceState);
+                return START_NOT_STICKY;
+            }
+            sServiceState = ServiceState.STARTING;
+            Log.i(TAG, "SERVICE_START_REQUEST");
+            mValidationMode = intent.getStringExtra(EXTRA_VALIDATION_MODE);
+            Log.i(TAG, "VALIDATION_MODE=" + (mValidationMode == null ? "FULL_PRODUCTION" : mValidationMode));
             startForegroundWithNotification();
 
             int    rc  = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED);
             Intent pd  = intent.getParcelableExtra(EXTRA_PROJECTION_DATA);
             if (rc != Activity.RESULT_OK || pd == null) {
+                sServiceState = ServiceState.ERROR;
                 broadcastStopped(); stopForeground(true); stopSelf();
                 return START_NOT_STICKY;
             }
 
             try { mMediaProjection = mProjectionManager.getMediaProjection(rc, pd); }
             catch (Exception e) {
+                sServiceState = ServiceState.ERROR;
                 Log.e(TAG, "getMediaProjection: " + e.getMessage());
                 broadcastStopped(); stopForeground(true); stopSelf();
                 return START_NOT_STICKY;
             }
             if (mMediaProjection == null) {
+                sServiceState = ServiceState.ERROR;
                 broadcastStopped(); stopForeground(true); stopSelf();
                 return START_NOT_STICKY;
             }
 
-            initDetector();
-            try { initOverlay(); }   catch (Exception e) { Log.e(TAG, "overlay: " + e); cleanup(); broadcastStopped(); stopForeground(true); stopSelf(); return START_NOT_STICKY; }
+            if (!"MP_MODE_CAPTURE_ONLY".equals(mValidationMode)) initDetector();
+            boolean noOverlay = "MP_MODE_CAPTURE_ONLY".equals(mValidationMode)
+                    || "MP_MODE_CAPTURE_PREPROCESS".equals(mValidationMode)
+                    || "MP_MODE_YOLO_NO_OVERLAY".equals(mValidationMode)
+                    || "MP_MODE_TEMPORAL_NO_OVERLAY".equals(mValidationMode);
+            if (!noOverlay) {
+                try { initOverlay(); }   catch (Exception e) { Log.e(TAG, "overlay: " + e); cleanup(); broadcastStopped(); stopForeground(true); stopSelf(); return START_NOT_STICKY; }
+            } else {
+                trace("OVERLAY_SKIPPED validation_mode=" + mValidationMode);
+            }
             try { startCapture(); }  catch (Exception e) { Log.e(TAG, "capture: " + e); cleanup(); broadcastStopped(); stopForeground(true); stopSelf(); return START_NOT_STICKY; }
 
             sIsRunning = true;
+            sServiceState = ServiceState.RUNNING;
             broadcastStarted();
-            Log.d(TAG, "Service started OK");
+            Log.i(TAG, "SERVICE_RUNNING owner=VeinDetectionService");
 
         } else if (ACTION_STOP.equals(action)) {
+            trace("EXPLICIT_STOP_REQUESTED");
             cleanup(); broadcastStopped(); stopForeground(true); stopSelf();
         }
         return START_NOT_STICKY;
     }
 
-    @Override public IBinder onBind(Intent i) { return null; }
+    @Override public IBinder onBind(Intent i) {
+        trace("SERVICE_ON_BIND");
+        return null;
+    }
+
+    @Override public boolean onUnbind(Intent intent) {
+        trace("SERVICE_ON_UNBIND");
+        return true;
+    }
+
+    @Override public void onRebind(Intent intent) {
+        super.onRebind(intent);
+        trace("SERVICE_ON_REBIND");
+    }
 
     @Override
     public void onDestroy() {
+        trace("SERVICE_ON_DESTROY");
         super.onDestroy();
         cleanup();
         sInstance  = null;
         sIsRunning = false;
+        sServiceState = ServiceState.STOPPED;
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        // Removing the Activity task must not terminate an intentionally active
+        // foreground projection session. Android/user projection revocation is
+        // handled by MediaProjection.Callback instead.
+        trace("SERVICE_ON_TASK_REMOVED");
+        super.onTaskRemoved(rootIntent);
     }
 
     public static boolean isRunning() { return sIsRunning; }
+    public static ServiceState getServiceState() { return sServiceState; }
 
     public static void setOverlayVisible(boolean visible) {
         VeinDetectionService inst = sInstance;
@@ -288,6 +347,7 @@ public class VeinDetectionService extends Service {
                     mYoloDetector.getInputSize(),
                     mYoloDetector.getDelegateName()
             );
+            logFrozenProductionConfiguration();
             Log.d(TAG, "YoloDetector, VeinOpticalFlowTracker & VeinKalmanTracker OK (Delegate: " + mYoloDetector.getDelegateName() + ")");
         } catch (Exception e) {
             mYoloDetector = null;
@@ -295,6 +355,33 @@ public class VeinDetectionService extends Service {
             mKalmanTracker = null;
             Log.e(TAG, "initDetector FAIL: " + e.getMessage());
         }
+    }
+
+    /** Immutable configuration evidence emitted once for every production service start. */
+    private void logFrozenProductionConfiguration() {
+        String model = mYoloDetector.getModelName();
+        String sha = "UNAVAILABLE";
+        try (InputStream in = getAssets().open(model)) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = in.read(buffer)) != -1) digest.update(buffer, 0, count);
+            StringBuilder hex = new StringBuilder();
+            for (byte value : digest.digest()) hex.append(String.format(java.util.Locale.US, "%02X", value));
+            sha = hex.toString();
+        } catch (Exception error) {
+            Log.e(TAG, "production_config model hash failed", error);
+        }
+        Log.i(TAG, "production_config model_filename=" + model);
+        Log.i(TAG, "production_config model_sha256=" + sha);
+        Log.i(TAG, "production_config temporal_mode=" + sTemporalMode);
+        Log.i(TAG, "production_config coast_duration_ms=" + MINIMAL_COAST_MS);
+        Log.i(TAG, "production_config interpolation_duration_ms=75");
+        Log.i(TAG, "production_config confidence_start=" + START_THRESHOLD
+                + " confidence_continue=" + CONTINUE_THRESHOLD);
+        Log.i(TAG, "production_config source_resolution=" + mScreenWidth + "x" + mScreenHeight);
+        Log.i(TAG, "production_config depth_calibration_profile=SM_T295_D20 (D:20mm)");
+        Log.i(TAG, "production_config frame_source=MediaProjectionFrameSource");
     }
 
     private void initOverlay() {
@@ -310,12 +397,13 @@ public class VeinDetectionService extends Service {
         );
         mWindowManager.addView(mOverlayView, p);
         mOverlayVisible = true;
-        Log.d(TAG, "Overlay added");
+        trace("OVERLAY_ATTACHED");
     }
 
     private void startCapture() {
         mProcessingThread = new HandlerThread("VeinCaptureThread");
         mProcessingThread.start();
+        trace("INFERENCE_WORKER_STARTED");
         mProcessingHandler = new Handler(mProcessingThread.getLooper());
 
         mFrameSource = new MediaProjectionFrameSource(
@@ -329,6 +417,11 @@ public class VeinDetectionService extends Service {
             @Override
             public void onCompleted() {
                 mMainHandler.post(() -> {
+                    sServiceState = ServiceState.PROJECTION_STOPPED;
+                    mProjectionActive = false;
+                    mVirtualDisplayActive = false;
+                    trace("MEDIA_PROJECTION_ON_STOP");
+                    Log.w(TAG, "CAPTURE_COMPLETED_OR_PROJECTION_STOPPED");
                     cleanup();
                     broadcastStopped();
                     stopForeground(true);
@@ -341,6 +434,11 @@ public class VeinDetectionService extends Service {
                 Log.e(TAG, "Frame source failed", error);
             }
         });
+        mProjectionActive = true;
+        mVirtualDisplayActive = true;
+        trace("PROJECTION_CREATED");
+        trace("PROJECTION_CALLBACK_REGISTERED");
+        trace("VIRTUAL_DISPLAY_CREATED");
 
         mModeReceiver = new android.content.BroadcastReceiver() {
             @Override
@@ -443,6 +541,7 @@ public class VeinDetectionService extends Service {
             long tPipelineStart = SystemClock.elapsedRealtimeNanos();
 
             try {
+                mInferenceCount.incrementAndGet();
                 // Gate 1: dump before ROI crop, letterbox, preprocessing, or inference.
                 // This is deliberately the same Bitmap object passed to detect() below.
                 String auditMode = mPendingInputAudit.getAndSet(null);
@@ -822,6 +921,21 @@ public class VeinDetectionService extends Service {
         d.left = s.left; d.top = s.top; d.right = s.right; d.bottom = s.bottom;
         d.cx = s.cx; d.cy = s.cy;
         d.confidence = s.confidence; d.depthMm = s.depthMm;
+        d.depthReferenceY = s.depthReferenceY;
+        d.depthSkinY = s.depthSkinY;
+        d.depthMmPerPixel = s.depthMmPerPixel;
+        d.depthValid = s.depthValid;
+        d.anteriorY = s.anteriorY;
+        d.centerY = s.centerY;
+        d.posteriorY = s.posteriorY;
+        d.veinAnteriorY = s.veinAnteriorY;
+        d.veinCenterY = s.veinCenterY;
+        d.veinPosteriorY = s.veinPosteriorY;
+        d.anteriorDepthMm = s.anteriorDepthMm;
+        d.centerDepthMm = s.centerDepthMm;
+        d.posteriorDepthMm = s.posteriorDepthMm;
+        d.veinDiameterDepthAxisMm = s.veinDiameterDepthAxisMm;
+        d.vesselGeometryValid = s.vesselGeometryValid;
         d.maskBitmap = s.maskBitmap;
         d.roiLeft = s.roiLeft; d.roiTop = s.roiTop; d.roiWidth = s.roiWidth; d.roiHeight = s.roiHeight;
         d.captureTimestampNs = s.captureTimestampNs;
@@ -839,15 +953,18 @@ public class VeinDetectionService extends Service {
 
     private synchronized void cleanup() {
         if (mCleanupDone) return;
+        trace("CLEANUP_CALLER=" + callerSummary());
         mCleanupDone = true;
         sIsRunning   = false;
+        if (sServiceState != ServiceState.PROJECTION_STOPPED) sServiceState = ServiceState.STOPPED;
 
-        if (mFrameSource     != null) { try { mFrameSource.stop();        } catch (Exception e) { Log.w(TAG, e); } mFrameSource     = null; }
+        if (mFrameSource     != null) { try { mFrameSource.stop();        } catch (Exception e) { Log.w(TAG, e); } mFrameSource     = null; trace("VIRTUAL_DISPLAY_RELEASED"); trace("IMAGE_READER_CLOSED"); }
         if (mMediaProjection != null) { try { mMediaProjection.stop();    } catch (Exception e) { Log.w(TAG, e); } mMediaProjection = null; }
 
         if (mProcessingThread != null) {
             mProcessingThread.quitSafely();
             mProcessingThread = null; mProcessingHandler = null;
+            trace("INFERENCE_WORKER_STOPPED");
         }
         try { mInferenceExecutor.shutdownNow(); } catch (Exception e) { Log.w(TAG, e); }
 
@@ -856,6 +973,7 @@ public class VeinDetectionService extends Service {
                 if (mOverlayView != null) {
                     try { if (mOverlayView.isAttachedToWindow()) mWindowManager.removeView(mOverlayView); }
                     catch (Exception e) { Log.w(TAG, "removeView: " + e); }
+                    trace("OVERLAY_REMOVED");
                     mOverlayView = null;
                 }
             });
@@ -867,6 +985,27 @@ public class VeinDetectionService extends Service {
         if (mModeReceiver != null) { try { unregisterReceiver(mModeReceiver); } catch (Exception ignored) {} mModeReceiver = null; }
         PerformanceProfiler.getInstance().dumpReport(this);
         Log.d(TAG, "cleanup() done");
+    }
+
+    private String callerSummary() {
+        StackTraceElement[] stack = Thread.currentThread().getStackTrace();
+        return stack.length > 4 ? stack[4].getClassName() + "." + stack[4].getMethodName() : "unknown";
+    }
+
+    private void trace(String event) {
+        Log.i(TAG, event + " wall=" + System.currentTimeMillis()
+                + " elapsed=" + SystemClock.elapsedRealtime()
+                + " pid=" + android.os.Process.myPid()
+                + " thread=" + Thread.currentThread().getName()
+                + " serviceState=" + sServiceState
+                + " projectionActive=" + mProjectionActive
+                + " virtualDisplayActive=" + mVirtualDisplayActive
+                + " inferenceCount=" + mInferenceCount.get());
+    }
+
+    public static long getInferenceCount() {
+        VeinDetectionService instance = sInstance;
+        return instance == null ? 0L : instance.mInferenceCount.get();
     }
 
     // =========================================================
@@ -909,5 +1048,6 @@ public class VeinDetectionService extends Service {
         } else {
             startForeground(NOTIFICATION_ID, notif);
         }
+        trace("START_FOREGROUND_CALLED");
     }
 }
